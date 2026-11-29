@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opencode-coordination:dotbridge-config:v1",
+  "title": "Dotbridge MCP bridge configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "opencode", "allowlist", "events", "policy"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "opencode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "username", "passwordEnv", "requestTimeoutSeconds"],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^http://(127\\.0\\.0\\.1|localhost):[0-9]{1,5}(/api/?)?$"
+        },
+        "username": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "passwordEnv": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+          "maxLength": 128
+        },
+        "requestTimeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 120 }
+      }
+    },
+    "allowlist": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sessionId", "directory", "label", "role"],
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "pattern": "^ses_[A-Za-z0-9]{8,128}$"
+          },
+          "directory": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "label": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "role": { "type": "string", "minLength": 1, "maxLength": 128 }
+        }
+      }
+    },
+    "events": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "stateDirectory",
+        "pollLimit",
+        "summaryMaxChars",
+        "retentionDays",
+        "callbackMode",
+        "allowLoopbackCallbacks",
+        "defaultTtlSeconds",
+        "maxTtlSeconds",
+        "maxAttempts",
+        "deliveryTimeoutSeconds",
+        "verificationCacheSeconds"
+      ],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "collectionMode": { "enum": ["transcript", "explicit"] },
+        "stateDirectory": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "pollLimit": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "summaryMaxChars": { "type": "integer", "minimum": 80, "maximum": 1000 },
+        "retentionDays": { "type": "integer", "minimum": 1, "maximum": 365 },
+        "callbackMode": { "enum": ["disabled", "mock", "https"] },
+        "allowLoopbackCallbacks": { "type": "boolean" },
+        "defaultTtlSeconds": { "type": "integer", "minimum": 60, "maximum": 86400 },
+        "maxTtlSeconds": { "type": "integer", "minimum": 60, "maximum": 604800 },
+        "maxAttempts": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "deliveryTimeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "verificationCacheSeconds": { "type": "integer", "minimum": 0, "maximum": 86400 }
+      }
+    },
+    "messaging": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "recipient"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "recipient": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,64}$" },
+        "sourcePolicy": { "enum": ["pinned", "all-sessions"] },
+        "requireRecipientSubscription": { "type": "boolean" },
+        "codexSources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sessionId", "directory"],
+            "properties": {
+              "sessionId": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" },
+              "directory": { "type": "string", "minLength": 1, "maxLength": 1024 }
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sessionId", "directory"],
+            "properties": {
+              "sessionId": { "type": "string", "pattern": "^ses_[A-Za-z0-9]{8,128}$" },
+              "directory": { "type": "string", "minLength": 1, "maxLength": 1024 }
+            }
+          }
+        },
+        "copilotSources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sessionId", "directory"],
+            "properties": {
+              "sessionId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{8,128}$" },
+              "directory": { "type": "string", "minLength": 1, "maxLength": 1024 }
+            }
+          }
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxHops", "maxTextChars", "maxReadMessages", "maxReadChars"],
+      "properties": {
+        "maxHops": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "maxTextChars": { "type": "integer", "minimum": 100, "maximum": 20000 },
+        "maxReadMessages": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "maxReadChars": { "type": "integer", "minimum": 100, "maximum": 8000 }
+      }
+    }
+  }
+}
+
+

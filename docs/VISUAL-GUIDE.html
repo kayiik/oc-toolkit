@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="A visual design for coordinating agentic CLI and cloud sessions: simple communication, flexible roles, concrete use cases, and a practical path from the existing toolkit.">
+  <title>Coordination Toolkit — Design &amp; Use Cases</title>
+  <style>
+    :root {
+      --bg: #0d1420;
+      --surface: #151f2e;
+      --raised: #1b283a;
+      --line: #34435a;
+      --ink: #edf2fa;
+      --muted: #b0bdd0;
+      --accent: #79d9ed;
+      --green: #a8dfc2;
+      --amber: #f1cd8e;
+      --purple: #c5b6ee;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 "Segoe UI", system-ui, sans-serif; }
+    ::selection { background: #215c70; color: #fff; }
+    a { color: var(--accent); text-underline-offset: .22em; }
+    a:hover { color: #c3f3ff; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; border-radius: 3px; }
+    [hidden] { display: none !important; }
+    h1, h2, h3, h4, p { margin-top: 0; }
+    h1, h2, h3 { text-wrap: balance; }
+    h1 { margin-bottom: 24px; font-size: 3.5rem; line-height: 1.1; letter-spacing: -.035em; font-weight: 670; max-width: 17ch; }
+    h2 { font-size: 1.95rem; line-height: 1.25; letter-spacing: -.025em; margin-bottom: 16px; font-weight: 650; }
+    h3 { font-size: 1.23rem; line-height: 1.35; margin-bottom: 12px; font-weight: 650; }
+    h4 { font-size: 1rem; margin-bottom: 6px; }
+    p { color: var(--muted); margin-bottom: 18px; max-width: 72ch; }
+    strong { color: var(--ink); font-weight: 650; }
+    ul, ol { padding-left: 22px; color: var(--muted); }
+    li { margin: 8px 0; }
+    code, pre { font-family: "Cascadia Code", Consolas, monospace; font-size: .87em; }
+    code { color: #d0e8f7; overflow-wrap: anywhere; }
+    pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; color: #d0e8f7; }
+    .skip { position: fixed; top: -80px; left: 20px; z-index: 100; padding: 12px 18px; background: var(--ink); color: var(--bg); }
+    .skip:focus { top: 12px; }
+    .masthead { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); }
+    .masthead-inner { max-width: 1440px; margin: auto; padding: 16px 36px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .wordmark { display: flex; gap: 12px; align-items: center; color: var(--ink); text-decoration: none; font-size: 1rem; font-weight: 650; }
+    .wordmark svg { color: var(--accent); flex-shrink: 0; }
+    .masthead-tools { display: flex; align-items: center; gap: 18px; }
+    .design-label { font-size: .8rem; color: var(--amber); }
+    .print-button { border: 1px solid var(--line); background: transparent; border-radius: 6px; padding: 7px 12px; font-size: .8rem; }
+    .print-button:hover { border-color: var(--muted); background: var(--surface); }
+    .print-button:active { background: var(--raised); }
+    .layout { max-width: 1440px; margin: auto; padding: 0 36px; display: grid; grid-template-columns: 186px minmax(0, 1fr); gap: 64px; }
+    .toc { position: sticky; top: 100px; align-self: start; padding: 38px 0; }
+    .toc p { font-size: .76rem; margin-bottom: 14px; color: var(--muted); }
+    .toc a { display: block; color: var(--muted); font-size: .86rem; text-decoration: none; padding: 7px 0; }
+    .toc a:hover, .toc a[aria-current="location"] { color: var(--accent); }
+    .toc .jump-cases { color: var(--ink); margin: 13px 0; padding: 13px 0; border-block: 1px solid var(--line); }
+    main { min-width: 0; max-width: 1090px; padding-bottom: 70px; }
+    .intro { padding: 64px 0 40px; }
+    .intro .lead { font-size: 1.15rem; max-width: 60ch; margin-bottom: 26px; }
+    .intro-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; }
+    .primary-link { background: var(--accent); color: #0b2530; padding: 10px 16px; border-radius: 6px; text-decoration: none; font-size: .9rem; font-weight: 700; }
+    .primary-link:hover { color: #0b2530; background: #b3eaf6; }
+    .text-link { font-size: .9rem; }
+    .scope-note { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 20px; padding: 21px 0; margin: 0 0 48px; border-block: 1px solid var(--line); }
+    .scope-note strong { font-size: .9rem; color: var(--amber); }
+    .scope-note p { font-size: .88rem; margin: 0; }
+    section { padding: 15px 0 48px; margin-bottom: 30px; border-bottom: 1px solid var(--line); }
+    section:last-of-type { border-bottom: 0; }
+    .section-intro { margin-bottom: 28px; }
+    .principle { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin: 32px 0; }
+    .principle div { padding-top: 16px; border-top: 1px solid var(--line); }
+    .principle h3 { margin-bottom: 8px; }
+    .principle p { margin: 0; font-size: .95rem; }
+    .network-figure { margin: 30px 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+    .figure-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 15px 20px; border-bottom: 1px solid var(--line); }
+    .figure-toolbar p { font-size: .78rem; margin: 0; }
+    .switch { display: flex; gap: 4px; }
+    .switch button { border: 1px solid transparent; border-radius: 5px; padding: 6px 10px; font-size: .8rem; background: transparent; color: var(--muted); }
+    .switch button[aria-pressed="true"] { border-color: var(--line); background: var(--raised); color: var(--ink); }
+    .switch button:hover { color: var(--accent); }
+    .network { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 102px 100px 102px; align-items: center; gap: 5px 20px; padding: 24px 30px; }
+    .network-lines { position: absolute; inset: 26px 30px; width: calc(100% - 60px); height: calc(100% - 52px); pointer-events: none; }
+    .network-lines path { fill: none; stroke: #6a9aae; stroke-width: 1.5; }
+    .network-lines .conditional { stroke-dasharray: 5 6; stroke: #9c8fb9; }
+    .participant { position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; z-index: 1; }
+    .participant strong { display: block; font-size: .94rem; }
+    .participant span { display: block; color: var(--muted); font-size: .76rem; margin-top: 3px; }
+    .participant.a { grid-area: 1 / 1; }
+    .participant.b { grid-area: 1 / 3; }
+    .participant.c { grid-area: 3 / 1; }
+    .participant.d { grid-area: 3 / 3; border-style: dashed; }
+    .relay { grid-area: 2 / 2; text-align: center; border-color: var(--accent); background: #14303a; }
+    .relay strong { color: #bcf1fb; }
+    .relay span { color: #c4dfe6; }
+    figcaption { font-size: .82rem; color: var(--muted); padding: 0 20px 18px; }
+    .layer-list { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 26px; margin: 26px 0 0; }
+    .layer-list div { min-width: 0; }
+    .layer-list h3 { font-size: 1rem; }
+    .layer-list p { font-size: .9rem; }
+    .case-explorer { margin: 30px 0 0; }
+    .case-explorer[data-enhanced] { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 30px; }
+    .case-menu { display: flex; flex-direction: column; gap: 6px; }
+    .case-menu button { display: block; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 12px; font-size: .88rem; line-height: 1.4; color: var(--muted); }
+    .case-menu button small { display: block; margin-top: 5px; color: inherit; font-size: .8rem; }
+    .case-menu button:hover { color: var(--ink); background: var(--surface); }
+    .case-menu button[aria-pressed="true"] { color: var(--accent); background: #152c36; border-color: #366271; }
+    .case-menu button:active { background: var(--raised); }
+    .case-panel { min-width: 0; padding-bottom: 25px; }
+    .case-panel h3 { font-size: 1.5rem; }
+    .case-panel + .case-panel { border-top: 1px solid var(--line); padding-top: 35px; }
+    .case-explorer[data-enhanced] .case-panel { padding-top: 0; border-top: 0; }
+    .scenario-prompt { margin: 18px 0 22px; padding: 17px 20px; background: var(--surface); border-radius: 8px; }
+    .scenario-prompt p { font-size: .96rem; color: var(--ink); margin: 0; }
+    .cast { color: var(--muted); font-size: .8rem; margin-bottom: 24px; }
+    .cast strong { font-weight: 650; }
+    .exchange { list-style: none; padding: 0; margin: 0; }
+    .exchange li { position: relative; padding: 0 0 20px 24px; border-left: 1px solid var(--line); margin: 0 0 0 4px; }
+    .exchange li:last-child { border-left-color: transparent; }
+    .exchange li::before { content: ""; position: absolute; width: 7px; height: 7px; background: var(--accent); border-radius: 50%; top: 9px; left: -4px; }
+    .exchange .route { font-size: .75rem; color: var(--accent); display: block; margin-bottom: 4px; font-weight: 650; }
+    .exchange p { font-size: .91rem; margin: 0; }
+    .case-outcome { font-size: .88rem; padding-top: 18px; margin-top: 3px; border-top: 1px solid var(--line); }
+    .case-condition { font-size: .8rem; color: var(--amber); margin-bottom: 0; }
+    .route-strip { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 22px; background: var(--surface); border-radius: var(--radius); margin: 24px 0; }
+    .route-strip span { flex: 1; min-width: 125px; text-align: center; font-size: .9rem; }
+    .route-strip svg { color: var(--accent); width: 22px; flex-shrink: 0; }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin: 28px 0; }
+    .plain-list { list-style: none; padding: 0; margin: 0; }
+    .plain-list li { padding: 12px 0; border-bottom: 1px solid var(--line); margin: 0; font-size: .9rem; }
+    .plain-list li:first-child { padding-top: 0; }
+    .plain-list strong { display: block; margin-bottom: 3px; }
+    .code-block { padding: 22px; background: #090f18; border: 1px solid var(--line); border-radius: 8px; }
+    .small { font-size: .82rem; }
+    .table-wrap { overflow-x: auto; margin: 25px 0 12px; border: 1px solid var(--line); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: .87rem; min-width: 570px; }
+    th, td { padding: 15px 17px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+    th { background: var(--surface); font-size: .8rem; font-weight: 650; color: var(--ink); }
+    td { color: var(--muted); }
+    tr:last-child td { border-bottom: 0; }
+    td:first-child { color: var(--ink); width: 23%; }
+    .contrast-box { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); margin-top: 25px; }
+    .contrast-box h3 { color: var(--green); }
+    .contrast-box p { margin-bottom: 0; }
+    .prompt { padding: 24px; font-size: 1.05rem; border: 1px solid #477888; background: #122833; border-radius: var(--radius); color: #d6edf3; }
+    .prompt p { color: inherit; margin-bottom: 0; }
+    .build-path { padding-left: 26px; }
+    .build-path li { padding: 0 0 17px 8px; }
+    .build-path li::marker { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .build-path strong { display: block; }
+    footer { margin-top: 25px; padding: 25px 0; border-top: 1px solid var(--line); font-size: .82rem; color: var(--muted); }
+    footer a { margin-right: 20px; white-space: nowrap; display: inline-block; padding-block: 8px; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media (max-width: 1160px) {
+      .layout { gap: 35px; grid-template-columns: 156px minmax(0, 1fr); }
+      .case-explorer[data-enhanced] { grid-template-columns: 184px minmax(0, 1fr); gap: 22px; }
+      .network { padding-inline: 18px; gap: 5px 10px; }
+      .network-lines { inset-inline: 18px; width: calc(100% - 36px); }
+      .participant { padding: 12px; }
+    }
+    @media (max-width: 900px) {
+      html { scroll-padding-top: 85px; }
+      .layout { display: block; padding-inline: 24px; }
+      .masthead-inner { padding-inline: 24px; }
+      .toc { display: flex; position: static; overflow-x: auto; gap: 22px; padding: 17px 0; border-bottom: 1px solid var(--line); }
+      .toc p, .toc .minor { display: none; }
+      .toc a { white-space: nowrap; padding: 0; font-size: .8rem; }
+      .toc .jump-cases { margin: 0; padding: 0; border: 0; }
+      .intro { padding-top: 38px; }
+      h1 { font-size: 3.1rem; }
+      .scope-note { margin-bottom: 35px; }
+    }
+    @media (max-width: 620px) {
+      .masthead-inner { padding: 13px 18px; }
+      .wordmark { font-size: .87rem; gap: 8px; }
+      .wordmark svg { width: 22px; }
+      .design-label { font-size: .8rem; }
+      .print-button { display: none; }
+      .layout { padding-inline: 18px; }
+      h1 { font-size: 2.5rem; }
+      h2 { font-size: 1.65rem; }
+      .intro .lead { font-size: 1.03rem; }
+      .intro-actions { gap: 16px; }
+      .scope-note { grid-template-columns: 1fr; gap: 7px; }
+      section { margin-bottom: 18px; padding-bottom: 32px; }
+      .principle, .split { grid-template-columns: 1fr; gap: 24px; }
+      .layer-list { grid-template-columns: 1fr; gap: 8px; }
+      .layer-list div { border-top: 1px solid var(--line); padding-top: 15px; }
+      .network { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto; gap: 15px; padding: 20px 16px; }
+      .network-lines { display: none; }
+      .participant.a { grid-area: 1 / 1; }
+      .participant.b { grid-area: 1 / 2; }
+      .relay { grid-area: 2 / 1 / 3 / 3; margin: 0 28px; }
+      .participant.c { grid-area: 3 / 1; }
+      .participant.d { grid-area: 3 / 2; }
+      .participant strong { font-size: .82rem; }
+      .participant span { font-size: .8rem; }
+      .figure-toolbar { padding: 13px 15px; }
+      .case-explorer[data-enhanced] { grid-template-columns: 1fr; gap: 24px; }
+      .case-menu { flex-direction: row; overflow-x: auto; padding: 3px 3px 12px; }
+      .case-menu button { min-width: 155px; max-width: 180px; flex-shrink: 0; padding: 10px; }
+      .case-panel h3 { font-size: 1.35rem; }
+      .route-strip { gap: 9px; padding: 18px 12px; }
+      .route-strip span { min-width: 0; font-size: .76rem; }
+      .route-strip svg { width: 16px; }
+      .code-block { padding: 15px; }
+    }
+    @media print {
+      :root { --bg: #fff; --ink: #111; --muted: #333; --surface: #f5f5f5; --raised: #eee; --line: #bbb; --accent: #005b70; --green: #13613b; --amber: #775200; }
+      body { font-size: 10pt; }
+      .masthead { position: static; }
+      .layout { display: block; padding: 0; }
+      .toc, .print-button, .intro-actions, .case-menu, .switch { display: none !important; }
+      h1 { font-size: 30pt; }
+      h2 { font-size: 21pt; }
+      .intro { padding-top: 20px; }
+      section { break-inside: auto; margin-bottom: 15px; padding-bottom: 20px; }
+      .network-figure, .exchange li { break-inside: avoid; }
+      .case-explorer[data-enhanced] { display: block; }
+      .case-panel[hidden] { display: block !important; padding-top: 20px !important; }
+      .case-panel { margin-bottom: 25px; }
+      .participant, .relay, .prompt, .code-block { background: #f5f5f5; color: #111; }
+      .participant strong, .relay strong, .relay span, pre, code, .prompt p { color: #111; }
+      table { min-width: 0; }
+      a { color: #005b70; }
+      .primary-link { color: #005b70; background: transparent; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="wordmark" href="#overview" aria-label="Coordination Toolkit, overview">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M8 7h12M8 7l6 14M20 7l-6 14" stroke="currentColor" stroke-width="1.5"/><circle cx="7" cy="6" r="3" fill="#0d1420" stroke="currentColor" stroke-width="1.5"/><circle cx="21" cy="6" r="3" fill="#0d1420" stroke="currentColor" stroke-width="1.5"/><circle cx="14" cy="22" r="3" fill="#0d1420" stroke="currentColor" stroke-width="1.5"/></svg>
+        Coordination Toolkit
+      </a>
+      <div class="masthead-tools">
+        <span class="design-label">Use-case guide · not a live console</span>
+        <button class="print-button" id="print-guide" type="button" hidden>Print / save PDF</button>
+      </div>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>DESIGN &amp; USE CASES</p>
+      <a href="#overview">The idea</a>
+      <a href="#architecture">How the parts fit</a>
+      <a href="#use-cases" class="jump-cases">Explore six use cases</a>
+      <a href="#communication">The simple bridge</a>
+      <a href="#sessions">Session choices</a>
+      <a href="#continuity">Context &amp; follow-up</a>
+      <a href="#reality">Supported operations</a>
+      <a href="#completion" class="minor">Your first result</a>
+    </nav>
+    <main id="main">
+      <div class="intro" id="overview">
+        <h1>Many agent sessions.<br>One coordinated effort.</h1>
+        <p class="lead">Start in whichever agentic tool you already use. Bring other sessions into the work. Delegate, consult, review, and finish together—with a simple communication bridge underneath.</p>
+        <div class="intro-actions">
+          <a class="primary-link" href="GETTING-STARTED.md">Install and run a first task</a>
+          <a class="text-link" href="#use-cases">Explore the use cases</a>
+        </div>
+      </div>
+      <aside class="scope-note" aria-label="Document scope">
+        <strong>This is the target.</strong>
+        <p>This page explains the product design and its worked scenarios. The coordinator-free OpenCode relay, discovery, skills, and optional finite follow-up are now implemented; the broader cross-tool design is not complete. These are illustrations, not live controls. <a href="#reality">See implementation and evidence limits.</a></p>
+      </aside>
+
+      <section id="architecture" aria-labelledby="architecture-title">
+        <h2 id="architecture-title">The agents coordinate.<br>The bridge carries the conversation.</h2>
+        <p class="section-intro">The toolkit is a bundle of skills, scripts, and adapters—not a new harness. Coordination is what agents do with the shared practices. Finding a session and delivering a message should stay mechanical.</p>
+
+        <figure class="network-figure">
+          <div class="figure-toolbar">
+            <p>Illustrative participants · no real sessions</p>
+            <div class="switch" id="topology-switch" role="group" aria-label="Illustrated coordination arrangement" hidden>
+              <button type="button" data-topology="coordinator" aria-pressed="true">One coordinates</button>
+              <button type="button" data-topology="peers" aria-pressed="false">Peers collaborate</button>
+            </div>
+          </div>
+          <div class="network">
+            <svg class="network-lines" viewBox="0 0 900 300" preserveAspectRatio="none" aria-hidden="true">
+              <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" style="fill:none;stroke:#79d9ed;stroke-width:1.3"/></marker></defs>
+              <path d="M150 50 440 145" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+              <path d="M750 50 460 145" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+              <path d="M150 250 440 155" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+              <path d="M750 250 460 155" class="conditional" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+            </svg>
+            <div class="participant a"><strong>CLI session A</strong><span id="role-a">Coordinates this work</span></div>
+            <div class="participant b"><strong>CLI session B</strong><span id="role-b">Implements a change</span></div>
+            <div class="participant relay"><strong>Communication bridge</strong><span>Routes by destination</span></div>
+            <div class="participant c"><strong>CLI session C</strong><span id="role-c">Reviews the result</span></div>
+            <div class="participant d"><strong>Cloud conversation</strong><span>Consults, if connected</span></div>
+          </div>
+          <figcaption id="topology-caption">A is coordinating because of its current instructions—not because the bridge requires a coordinator. B, C, and a connected cloud participant can also message each other.</figcaption>
+        </figure>
+
+        <div class="layer-list">
+          <div><h3>Skills organize the work.</h3><p>Plan, divide work, ask questions, review evidence, integrate outcomes, and leave context for the next session.</p></div>
+          <div><h3>The bridge connects sessions.</h3><p>Look up an optional label or use an explicit address. Relay to the destination through its adapter.</p></div>
+          <div><h3>Each tool runs its sessions.</h3><p>The host owns execution, models, native inboxes, permissions, and supported lifecycle operations.</p></div>
+        </div>
+        <div class="principle">
+          <div><h3>A coordinator is a responsibility.</h3><p>Any existing session can take it on. Use one, several, or none. Changing who coordinates does not require rebuilding the bridge.</p></div>
+          <div><h3>Native support and bridging coexist.</h3><p>Same-tool messages can use the toolkit bridge, even when the tool supports direct messaging. Either path uses real, supported tool capabilities.</p></div>
+        </div>
+      </section>
+
+      <section id="use-cases" aria-labelledby="use-cases-title">
+        <h2 id="use-cases-title">What would I actually do with it?</h2>
+        <p>Six worked situations, from two peers solving a problem to a mixed-tool project. These illustrate coordination behavior; a named tool participates only where its implemented adapter and connection support the requested action.</p>
+        <div class="case-explorer" id="case-explorer">
+          <div class="case-menu" id="case-menu" role="group" aria-label="Choose a use case" hidden>
+            <button type="button" data-case="release" aria-controls="case-release" aria-pressed="true">Coordinate a release<small>Start in an existing session</small></button>
+            <button type="button" data-case="peers" aria-controls="case-peers" aria-pressed="false">Two peers solve a bug<small>No coordinator required</small></button>
+            <button type="button" data-case="mixed" aria-controls="case-mixed" aria-pressed="false">Mix CLI tools<small>One goal, different tools</small></button>
+            <button type="button" data-case="cloud" aria-controls="case-cloud" aria-pressed="false">Consult a cloud agent<small>Advice, replies, launch requests</small></button>
+            <button type="button" data-case="handoff" aria-controls="case-handoff" aria-pressed="false">Resume or hand off<small>Keep the project, change session</small></button>
+            <button type="button" data-case="followup" aria-controls="case-followup" aria-pressed="false">Follow up, then stop<small>No permanent wake loop</small></button>
+          </div>
+          <div class="case-content">
+            <article class="case-panel" id="case-release" aria-labelledby="release-title">
+              <h3 id="release-title">“Coordinate this release from here.”</h3>
+              <p>You are already in a CLI conversation. Invoke the coordination skill; that session can lead without creating a special coordinator first.</p>
+              <blockquote class="scenario-prompt"><p>“Reuse the implementation session, bring in a reviewer, resolve the remaining issues, and give me a reviewed release result.”</p></blockquote>
+              <div class="cast"><strong>Participants:</strong> your current session · implementation session · review session</div>
+              <ol class="exchange">
+                <li><span class="route">You → current session</span><p>The agent establishes the goal, constraints, current state, and what a satisfactory result looks like.</p></li>
+                <li><span class="route">Current session → existing or new participants</span><p>It finds the implementation session by address or announcement. It reuses or starts a reviewer using a supported tool interface.</p></li>
+                <li><span class="route">Implementation ↔ current session</span><p>“Does this change need backward compatibility?” A focused answer resolves the dependency; the session continues.</p></li>
+                <li><span class="route">Implementation → review → current session</span><p>A result and evidence are reviewed. Findings lead to fixes—not just an exchange of “done” messages.</p></li>
+                <li><span class="route">Current session → you</span><p>It integrates the work, reports what actually passed and what remains, and leaves the shared project note current.</p></li>
+              </ol>
+              <p class="case-outcome"><strong>What made this coordination?</strong> Work was divided, a dependency resolved, and the results reviewed and integrated. Messaging enabled it; messaging alone was not the outcome.</p>
+              <p class="case-condition">No mandatory task database, coordinator registration, or automatic supervisor is needed.</p>
+            </article>
+
+            <article class="case-panel" id="case-peers" aria-labelledby="peers-title">
+              <h3 id="peers-title">“Ask the other session about this bug.”</h3>
+              <p>Two agent sessions are already working on related code. Neither needs to become the boss or enroll in a formal project workflow.</p>
+              <blockquote class="scenario-prompt"><p>“Talk to api-review. Agree the response shape, fix the mismatch, and have it check the result.”</p></blockquote>
+              <div class="cast"><strong>Participants:</strong> session A · session B, labelled <code>api-review</code></div>
+              <ol class="exchange">
+                <li><span class="route">A → registry, or a known address</span><p>“Find api-review.” The agent gets a concrete destination. If the label is ambiguous, it chooses from the returned candidates.</p></li>
+                <li><span class="route">A → bridge → B</span><p>“The client expects a list. Is the API supposed to return an envelope? Reply here.”</p></li>
+                <li><span class="route">B → bridge → A</span><p>“Yes, an envelope. Here is the contract and an example response.”</p></li>
+                <li><span class="route">A ↔ B</span><p>A makes the client change. B checks it against the agreed contract and reports the relevant evidence.</p></li>
+              </ol>
+              <p class="case-outcome"><strong>The outcome:</strong> a coordinated fix between peers, with no configured coordinator or extra lifecycle machinery.</p>
+              <p class="case-condition">The bridge is a valid same-tool route. Direct native messaging is also fine when useful and supported.</p>
+            </article>
+
+            <article class="case-panel" id="case-mixed" aria-labelledby="mixed-title">
+              <h3 id="mixed-title">“Use the tools that fit the work.”</h3>
+              <p>A planning session, an implementation session, and a reviewer do not need to use the same CLI. They do need usable communication paths.</p>
+              <blockquote class="scenario-prompt"><p>“Have the implementation session build the change. Ask the reviewer about the migration risk. Bring their conclusions together.”</p></blockquote>
+              <div class="cast"><strong>Participants:</strong> CLI X · CLI Y · CLI Z, each with the required working adapter</div>
+              <ol class="exchange">
+                <li><span class="route">X → bridge → Y</span><p>X sends the implementation goal, boundaries, context, and a return address.</p></li>
+                <li><span class="route">Y → bridge → Z</span><p>Y consults Z directly about the migration. Not every message needs to pass through the planning agent.</p></li>
+                <li><span class="route">Z → bridge → Y and X</span><p>Z returns the risk assessment to the relevant participants. Separate sends keep the destination explicit.</p></li>
+                <li><span class="route">Y → X</span><p>Y reports its result. X reviews and integrates it into the larger effort.</p></li>
+              </ol>
+              <p class="case-outcome"><strong>The simplification:</strong> route to a destination adapter. Do not build a separate X-to-Y, X-to-Z, and Y-to-Z product.</p>
+              <p class="case-condition">This is a target scenario, not a claim that every CLI combination is currently supported. Missing optional adapters do not block same-tool coordination.</p>
+            </article>
+
+            <article class="case-panel" id="case-cloud" aria-labelledby="cloud-title">
+              <h3 id="cloud-title">“Get another perspective—and act locally.”</h3>
+              <p>A cloud conversation can be a consultant or a coordinator if it has a working bridge connection. It is a participant, not a mandatory control plane.</p>
+              <blockquote class="scenario-prompt"><p>“Ask the connected cloud agent to critique our approach. If it needs an experiment, have a local session run it.”</p></blockquote>
+              <div class="cast"><strong>Participants:</strong> local CLI session · connected cloud agent · optional local executor</div>
+              <ol class="exchange">
+                <li><span class="route">Local session → connected cloud participant</span><p>Send the question and the relevant context. Include actual content or an accessible link; a local file path is not enough.</p></li>
+                <li><span class="route">Cloud participant → local session</span><p>“Here is the risk. Can you run this small experiment?” The reply includes a usable return route.</p></li>
+                <li><span class="route">Local participant → its host tool</span><p>A capable local agent chooses whether to reuse a session or launch a new one, interactive or headless, within the operator's instructions.</p></li>
+                <li><span class="route">Local participant ↔ cloud participant</span><p>Exchange the result and interpretation; update the project decision.</p></li>
+              </ol>
+              <p class="case-outcome"><strong>The boundary:</strong> the bridge can relay a launch request. Actually launching requires a reachable participant or connector that can execute it.</p>
+              <p class="case-condition">Without the connection or executor, report what is missing or relay manually. Knowing a session ID does not grant remote execution.</p>
+            </article>
+
+            <article class="case-panel" id="case-handoff" aria-labelledby="handoff-title">
+              <h3 id="handoff-title">“Continue this tomorrow—or in another tool.”</h3>
+              <p>The project should survive a closed terminal, a different coordinating session, or removal of a disposable work folder.</p>
+              <blockquote class="scenario-prompt"><p>“Continue from the release note. Keep the implementation session, and direct new questions to this conversation.”</p></blockquote>
+              <div class="cast"><strong>Participants:</strong> resumed or replacement session · existing project participants</div>
+              <ol class="exchange">
+                <li><span class="route">You → native tool</span><p>Resume the original conversation, or start a replacement and provide the shared note. There is no special bridge coordinator to migrate.</p></li>
+                <li><span class="route">New active session → project context</span><p>Read the objective, decisions, work in progress, open questions, evidence, and contact routes.</p></li>
+                <li><span class="route">New active session → relevant participants</span><p>“I'm handling the release now. Reply to this address.” Refresh the optional registry entry if useful.</p></li>
+                <li><span class="route">Participants → next useful work</span><p>Resolve the remaining dependency instead of restarting the project or replaying every old exchange.</p></li>
+              </ol>
+              <p class="case-outcome"><strong>What stays durable:</strong> installed toolkit, participant routes, and useful project context—not a mandatory central coordinator record.</p>
+              <p class="case-condition">Removing an announcement only unlists it. Stopping work, interrupting a process, and deleting a native session are different actions.</p>
+            </article>
+
+            <article class="case-panel" id="case-followup" aria-labelledby="followup-title">
+              <h3 id="followup-title">“Check back, but don't pester forever.”</h3>
+              <p>A question is overdue, or an idle session needs a mid-work nudge. Follow-up is useful when it is chosen, supported, and finite.</p>
+              <blockquote class="scenario-prompt"><p>“Follow up in 15 minutes if there is still no answer. Stop after two nudges or when the question is resolved.”</p></blockquote>
+              <div class="cast"><strong>Participants:</strong> asking session · destination session · optional finite scheduling helper</div>
+              <ol class="exchange">
+                <li><span class="route">Asking session → supported reminder mechanism</span><p>Record the question/reply reference, next check, finite limit, and stopping condition. A send does not start a watcher on its own.</p></li>
+                <li><span class="route">Follow-up time → available observations</span><p>Check whether an answer arrived and, when the tool exposes it, whether the destination is busy. Silence is not proof of idleness.</p></li>
+                <li><span class="route">Asking session → destination</span><p>Send one relevant nudge if it is still appropriate. An uncertain earlier send is reconciled before deciding to repeat it.</p></li>
+                <li><span class="route">Resolution, cancellation, or limit → stop</span><p>End follow-up. Do not revive completed work or turn a small reminder into a permanent subscription.</p></li>
+              </ol>
+              <p class="case-outcome"><strong>The outcome:</strong> work keeps moving without a perpetual background supervisor governing every message.</p>
+              <p class="case-condition">Use a native feature or an available finite helper. If scheduling or nudging is unavailable, say so and use a manual follow-up.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="communication" aria-labelledby="communication-title">
+        <h2 id="communication-title">The bridge can stay small.</h2>
+        <p>It needs to find a destination, relay through the right adapter, and report the actual transport result. The intelligence about what to ask, who should answer, and what to do next remains with the agents.</p>
+        <div class="route-strip" aria-label="A sends through the bridge to B; B can reply the same way">
+          <span><strong>Session A</strong><br>message + destination</span>
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8h17m-5-5 5 5-5 5M21 16H4m5-5-5 5 5 5" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span><strong>Bridge</strong><br>resolve + route</span>
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8h17m-5-5 5 5-5 5M21 16H4m5-5-5 5 5 5" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span><strong>Session B</strong><br>native receive path</span>
+        </div>
+
+        <div class="split">
+          <div>
+            <h3>A list, not a governance system.</h3>
+            <p class="small">An announcement needs an address and perhaps a label, tool, notes/project, and last-seen time.</p>
+            <ul class="plain-list">
+              <li><strong>Announce or stay unlisted.</strong>A startup instruction can opt a session into discovery. Explicit addresses work without registration.</li>
+              <li><strong>Find, update, remove.</strong>Ordinary list operations. No ownership checks or audit trail for who added or removed whom.</li>
+              <li><strong>Last seen is a hint.</strong>Refresh it on announcements or observed activity. No mandatory heartbeat; stale does not necessarily mean dead.</li>
+              <li><strong>Labels can be ambiguous.</strong>Return the candidates and let the agent choose a concrete destination. Do not silently pick the newest one.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>A message, not a task-engine event.</h3>
+            <p class="small">Destination and body are sufficient. Sender, return route, context, and reply references make coordination easier.</p>
+            <div class="code-block">
+<pre>{
+  "to": "api-review",
+  "body": "Check the migration risk.",
+  "from": "release-planning",
+  "replyTo": "my-session-address",
+  "context": "relevant project context"
+}</pre>
+            </div>
+            <p class="small" style="margin-top:14px">Illustrative envelope—not current command syntax. Sender labels describe participants; they are not an authentication scheme.</p>
+            <p class="small"><strong>Questions, assignments, reviews, and results can all use this same route.</strong> The skills provide the discipline.</p>
+          </div>
+        </div>
+
+        <h3>Tell the truth about delivery.</h3>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Transport observation meanings; scroll horizontally on narrow screens">
+          <table>
+            <thead><tr><th scope="col">Observation</th><th scope="col">What it means</th><th scope="col">What to do</th></tr></thead>
+            <tbody>
+              <tr><td>Accepted</td><td>The native endpoint accepted the message.</td><td>Do not call it read, answered, or completed.</td></tr>
+              <tr><td>Delivered / answered</td><td>A tool-specific delivery signal or correlated response was observed.</td><td>Use the strongest real observation. Review the result separately.</td></tr>
+              <tr><td>Unknown</td><td>A timeout or error leaves the submission uncertain.</td><td>Inspect a native reference, marker, or reply before retrying. Never silently duplicate it.</td></tr>
+              <tr><td>Unavailable</td><td>The operation or usable route is missing.</td><td>Name the dependency; use a documented native or manual fallback where possible.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">Not every adapter can observe every outcome. Small send-recovery records are fine; a shadow queue, universal delivery guarantee, and participation audit are not required.</p>
+      </section>
+
+      <section id="sessions" aria-labelledby="sessions-title">
+        <h2 id="sessions-title">Choose the session at runtime.</h2>
+        <p>Deciding how to execute work is not a topology the bridge should enforce. The agent or operator chooses from the capabilities the selected tool actually exposes.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Runtime session choices">
+          <table>
+            <thead><tr><th scope="col">Choice</th><th scope="col">When it fits</th><th scope="col">What must be real</th></tr></thead>
+            <tbody>
+              <tr><td>Use an active session</td><td>It already has relevant context or is working on the task.</td><td>A supported way to address and message that active session.</td></tr>
+              <tr><td>Resume a saved session</td><td>Continue a previous conversation or project.</td><td>The tool's own resume semantics. Resume is not automatically active-session injection.</td></tr>
+              <tr><td>Start interactively</td><td>You want a visible terminal and direct participation.</td><td>A supported launch/attach path in a suitable environment.</td></tr>
+              <tr><td>Start headless</td><td>A bounded job can run without an attached terminal.</td><td>The host's supported non-interactive execution and result path.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="contrast-box">
+          <h3>Tool X does not inherit Tool Y's abilities.</h3>
+          <p>An adapter may support send but not wake, resume but not attach, or accepted messages but not read receipts. Publish capability and evidence per operation/version: <strong>live-tested, fixture-tested, documented-only, or unsupported.</strong></p>
+        </div>
+      </section>
+
+      <section id="continuity" aria-labelledby="continuity-title">
+        <h2 id="continuity-title">Keep enough context.<br>Don't build a workflow engine.</h2>
+        <div class="split">
+          <div>
+            <h3>One useful project note.</h3>
+            <p>For longer work, use an existing shared note or create a small Markdown file with the objective, plan, participants, work in progress, decisions, blockers, results, and next action.</p>
+            <p>No mandatory task database or coordinator authority record. A simple consultation can stay in the conversation.</p>
+          </div>
+          <div>
+            <h3>A bounded next check.</h3>
+            <p>When useful, choose a deadline or count for an overdue reply or idle-work nudge. Use an existing supported mechanism; stop on resolution, cancellation, or the limit.</p>
+            <p>No automatic watcher merely because a session registered or sent a message.</p>
+          </div>
+        </div>
+        <div class="code-block">
+<pre>Durable toolkit installation     → skills, relay scripts, adapters
+Durable shared context          → participant list + project notes
+Disposable work folders         → actual execution / temporary artifacts</pre>
+        </div>
+        <p class="small" style="margin-top:15px">Cleaning a work folder must not remove the toolkit or the only copy of the project context. Cloud participants need the relevant content or a link they can access—not just a path on your computer.</p>
+        <h3 style="margin-top:30px">The kind of instruction this bundle should enable</h3>
+        <blockquote class="prompt"><p>“Coordinate this project from here. Reuse useful sessions, start others when needed, divide the work, consult peers, and bring back a reviewed result. Keep a concise shared note so we can continue later.”</p></blockquote>
+        <p class="small">The skill helps the agent turn that request into an appropriate working arrangement. It does not first demand a permanent coordinator, fixed lanes, or one CLI brand.</p>
+      </section>
+
+      <section id="reality" aria-labelledby="reality-title">
+        <h2 id="reality-title">Choose the operation you need.</h2>
+        <p>The relay and coordination skills work without a required manager process. API services, credentials, model selection, and recipient connections are runtime configuration. The adapter determines which operations are available.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Toolkit operations and runtime boundaries">
+          <table>
+            <thead><tr><th scope="col">Area</th><th scope="col">What you can use</th><th scope="col">Operation boundary</th></tr></thead>
+            <tbody>
+              <tr><td>Basic communication</td><td>Send, reply, inspect, and reconcile through <code>relay.ps1</code>, using an explicit address or optional label.</td><td>The host executes the turn. Transport acceptance is not a completed task.</td></tr>
+              <tr><td>Roles &amp; coordination</td><td>Any session can coordinate; peers can work directly. Portable skills guide planning, review, and handoff.</td><td>The structured <code>coord.ps1</code> workflow is optional. Host models and permissions remain your configuration.</td></tr>
+              <tr><td>Discovery</td><td>Optional announcements in a simple participant list; direct addresses also work.</td><td>Implemented: announce, refresh, list/find, resolve, and forget. No membership authority, coordinator field, or mandatory heartbeat.</td></tr>
+              <tr><td>OpenCode &amp; Codex</td><td>OpenCode v2 native messaging/session operations and Codex queue submission to an explicit thread.</td><td>Codex resume is explicit; its standalone adapter does not provide quiet delivery or queue-read/activity. Native peer bindings are separately configured.</td></tr>
+              <tr><td>dot messaging</td><td>An enabled OpenCode native source can send, inspect its own message, read its correlated reply, and receive a quiet return.</td><td>Use your own recipient profile and connection. Source-message access does not grant arbitrary session management.</td></tr>
+              <tr><td>Follow-up</td><td>Choose finite nudges for the work that needs them.</td><td>Optional <code>followup.ps1</code> is fixture-tested for limits, reply, cancellation, busy suppression, uncertainty, and expiry. Arm starts no runner.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">Start with <a href="GETTING-STARTED.md">a first task</a>, configure <a href="RUNTIME.md">your runtime</a>, and use <a href="SUPPORT.md">the support matrix</a> to distinguish available operations from genuine feature gaps. No maintainer account or personal working session is distributed with the toolkit.</p>
+      </section>
+
+      <section id="completion" aria-labelledby="completion-title">
+        <h2 id="completion-title">Bring back a checked result.</h2>
+        <p>For a first exercise, ask one participant to explain an existing file and another to check that explanation. Move on to edits after the return path is clear.</p>
+        <ol class="build-path">
+          <li><strong>Install.</strong>Preview a Project or User installation and reopen the host so the skills and command are loaded.</li>
+          <li><strong>Connect.</strong>Select your runtime endpoint, credential reference, and actual session directories.</li>
+          <li><strong>Coordinate.</strong>Pass the outcome, context, boundaries, and reply address to suitable participants.</li>
+          <li><strong>Review.</strong>Inspect the actual answer and evidence, resolve findings, and retain enough context to continue.</li>
+        </ol>
+        <div class="contrast-box">
+          <h3>The acceptance test is the work.</h3>
+          <p>You can organize multiple agent sessions, communicate in several directions, resolve dependencies, and continue later—without installing a new harness or configuring a control hierarchy first.</p>
+        </div>
+      </section>
+
+      <footer>
+        <p>Coordination Toolkit · visual guide and worked use cases.<br>Self-contained, offline HTML. The examples make no network calls and control no real sessions.</p>
+        <a href="GETTING-STARTED.md">Start a first task</a>
+        <a href="OPERATOR-GUIDE.md">Operator guide</a>
+        <a href="COMMUNICATION.md">Communication commands</a>
+        <a href="CLI.md">Optional managed commands</a>
+        <a href="SUPPORT.md">Supported operations</a>
+      </footer>
+    </main>
+  </div>
+  <script>
+    (() => {
+      "use strict";
+      const explorer = document.getElementById("case-explorer");
+      const menu = document.getElementById("case-menu");
+      const caseButtons = Array.from(menu.querySelectorAll("button[data-case]"));
+      const panels = Array.from(document.querySelectorAll(".case-panel"));
+      function showCase(name) {
+        const target = document.getElementById("case-" + name);
+        if (!target) return;
+        panels.forEach(panel => { panel.hidden = panel !== target; });
+        caseButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.case === name)));
+      }
+      explorer.dataset.enhanced = "true";
+      menu.hidden = false;
+      showCase("release");
+      caseButtons.forEach(button => button.addEventListener("click", () => showCase(button.dataset.case)));
+
+      const topologySwitch = document.getElementById("topology-switch");
+      const topologyButtons = Array.from(topologySwitch.querySelectorAll("button"));
+      const roles = [
+        document.getElementById("role-a"),
+        document.getElementById("role-b"),
+        document.getElementById("role-c")
+      ];
+      const caption = document.getElementById("topology-caption");
+      topologySwitch.hidden = false;
+      topologyButtons.forEach(button => button.addEventListener("click", () => {
+        const peers = button.dataset.topology === "peers";
+        const values = peers
+          ? ["Investigates a problem", "Builds a possible fix", "Checks the approach"]
+          : ["Coordinates this work", "Implements a change", "Reviews the result"];
+        roles.forEach((element, index) => { element.textContent = values[index]; });
+        topologyButtons.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+        caption.textContent = peers
+          ? "No coordinator is configured. The participants divide the work through conversation. The bridge and routing stay exactly the same."
+          : "A is coordinating because of its current instructions—not because the bridge requires a coordinator. B, C, and a connected cloud participant can also message each other.";
+      }));
+
+      const printButton = document.getElementById("print-guide");
+      printButton.hidden = false;
+      printButton.addEventListener("click", () => window.print());
+
+      if ("IntersectionObserver" in window) {
+        const links = Array.from(document.querySelectorAll(".toc a"));
+        const observer = new IntersectionObserver(entries => {
+          const visible = entries.filter(entry => entry.isIntersecting);
+          if (!visible.length) return;
+          const id = visible[0].target.id;
+          links.forEach(link => {
+            if (link.hash === "#" + id) link.setAttribute("aria-current", "location");
+            else link.removeAttribute("aria-current");
+          });
+        }, { rootMargin: "-10% 0px -65% 0px", threshold: 0 });
+        document.querySelectorAll("main section[id], #overview").forEach(section => observer.observe(section));
+      }
+    })();
+  </script>
+</body>
+</html>

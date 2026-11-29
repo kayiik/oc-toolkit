@@ -1,0 +1,41 @@
+.opencode/node_modules/
+.opencode/package.json
+.opencode/package-lock.json
+.opencode/bun.lock
+.opencode/.gitignore
+
+.dotbridge/
+*.log
+
+# Local coordination history, state, and credentials are never product source.
+/.coordination/
+/mcp/config.json
+# Local legacy registration and historical work records contain machine-specific routes.
+/.opencode/tools/dot.ts
+/.opencode/dotbridge-client.mjs
+# Project-local native source activation; distributable sources live in adapters/.
+/.opencode/shared-message-client.mjs
+/.opencode/shared-message-v2.mjs
+/.opencode/shared-message-registration.json
+/.opencode/plugins/coordination/
+/.opencode/tools/shared-message.ts
+/.opencode/tools/peer-message.ts
+/.opencode/peer-message-client.mjs
+/.opencode/peer-message-registration.json
+/.opencode/coordination/
+/.coordination-toolkit/
+/HANDOVER.md
+/SOURCE-WORKFLOWS.md
+/AGENTS.md
+/docs/briefs/
+/docs/design/
+/recovery/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.bak
+*.tmp

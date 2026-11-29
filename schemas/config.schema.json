@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:opencode-coordination:config:v1",
+  "title": "OpenCode coordination state",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "server", "coordinator", "policy", "lanes"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "username", "passwordEnv"],
+      "properties": {
+        "url": { "type": "string", "format": "uri", "pattern": "^https?://" },
+        "username": { "type": "string", "minLength": 1 },
+        "passwordEnv": { "type": "string", "minLength": 1 }
+      }
+    },
+    "coordinator": { "$ref": "#/$defs/route" },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestTimeoutSeconds", "stuckMinutes"],
+      "properties": {
+        "agent": { "type": "string", "minLength": 1 },
+        "model": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["providerID", "modelID"],
+          "properties": {
+            "providerID": { "type": "string", "minLength": 1 },
+            "modelID": { "type": "string", "minLength": 1 }
+            }
+        },
+        "variant": { "type": "string", "minLength": 1 },
+        "peerEdges": {
+          "type": "array",
+          "items": { "type": "object", "additionalProperties": false, "required": ["from", "to"], "properties": { "from": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }, "to": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" } } },
+          "uniqueItems": true
+        },
+        "requestTimeoutSeconds": { "type": "integer", "minimum": 1 },
+        "stuckMinutes": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "lanes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "sessionId", "directory", "role", "title", "adoptedAt", "excludedSessionIds"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+          "sessionId": { "type": "string", "minLength": 1 },
+          "directory": { "type": "string", "minLength": 1 },
+          "role": { "type": "string", "minLength": 1 },
+          "title": { "type": "string" },
+          "adoptedAt": { "type": "string", "format": "date-time" },
+          "excludedSessionIds": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sessionId", "directory", "role"],
+      "properties": {
+        "sessionId": { "type": "string", "minLength": 1 },
+        "directory": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

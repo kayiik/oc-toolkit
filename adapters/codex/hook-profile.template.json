@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "enabled": false,
+  "workspace": "REPLACE_WITH_ABSOLUTE_SOURCE_WORKSPACE",
+  "sourceSessionIds": [],
+  "stateDirectory": "REPLACE_WITH_ABSOLUTE_DURABLE_RECEIPT_DIRECTORY",
+  "dot": { "enabled": false, "configPath": "REPLACE_WITH_ABSOLUTE_BRIDGE_PROFILE" },
+  "recipient": {
+    "alias": "reviewer",
+    "harness": "opencode",
+    "sessionId": "ses_NOTCONFIGURED",
+    "workspace": "REPLACE_WITH_ABSOLUTE_RECIPIENT_WORKSPACE",
+    "endpoint": "http://127.0.0.1:9",
+    "username": "opencode",
+    "passwordEnv": "COORD_MESSAGING_PASSWORD_UNCONFIGURED"
+  }
+}

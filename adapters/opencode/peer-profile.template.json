@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "enabled": false,
+  "workspace": "REPLACE_WITH_ABSOLUTE_OPENCODE_SOURCE_WORKSPACE",
+  "sourceSessionIds": [],
+  "stateDirectory": "REPLACE_WITH_ABSOLUTE_DURABLE_RECEIPT_DIRECTORY",
+  "codexPath": "REPLACE_WITH_ABSOLUTE_INSTALLED_CODEX_EXECUTABLE",
+  "recipient": {
+    "alias": "reviewer",
+    "harness": "codex",
+    "threadId": "00000000-0000-0000-0000-000000000000",
+    "workspace": "REPLACE_WITH_ABSOLUTE_CODEX_RECIPIENT_WORKSPACE"
+  }
+}

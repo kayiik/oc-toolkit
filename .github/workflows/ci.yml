@@ -1,0 +1,62 @@
+name: Checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner_labels:
+        description: JSON label array for the authorized Windows runner
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  mock-tests:
+    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ${{ fromJSON(inputs.runner_labels) }}
+    timeout-minutes: 30
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Node fixtures and publication checks
+        run: |
+          $testFiles = @(Get-ChildItem tests, adapters/opencode/tests -Filter '*.test.mjs' -File |
+            ForEach-Object FullName)
+          node --test --test-concurrency=1 $testFiles
+      - name: Relay
+        run: pwsh -NoProfile -File tests/relay.ps1
+      - name: Managed workflow
+        run: pwsh -NoProfile -File tests/coordination-release.ps1
+      - name: Supervisor
+        run: pwsh -NoProfile -File tests/supervisor-regressions.ps1 -RuntimeRoot .
+      - name: CLI behavior
+        run: pwsh -NoProfile -File tests/cli-runtime-correction.ps1
+      - name: Peer return
+        run: pwsh -NoProfile -File tests/opencode-peer-return.ps1
+      - name: Native source binding
+        run: pwsh -NoProfile -File tests/bridge-dynamic-bind.ps1
+      - name: Optional Codex host
+        run: pwsh -NoProfile -File tests/codex-host.ps1
+      - name: Explicit messages
+        run: pwsh -NoProfile -File tests/explicit-messaging.ps1
+      - name: MCP fixtures
+        run: pwsh -NoProfile -File tests/mcp.ps1
+      - name: HTTPS callback constraints
+        run: pwsh -NoProfile -File tests/pinned-https.ps1
+      - name: Isolated acceptance
+        run: pwsh -NoProfile -File tests/run.ps1
+      - name: Installer preservation
+        run: pwsh -NoProfile -File adapters/opencode/tests/install.ps1

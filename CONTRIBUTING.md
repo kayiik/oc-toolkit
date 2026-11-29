@@ -1,0 +1,51 @@
+# Contributing
+
+Start with the [README](README.md), [runtime architecture](docs/COORDINATION-DESIGN.md),
+and the guide for the component you want to change.
+
+## Development
+
+The command runtime and fixture suite target Windows, PowerShell 7, and Node.js
+24. Fixtures use loopback mock servers, fake credentials, and disposable
+Project/User directories. They do not need a model account or an enabled cloud
+integration.
+
+Run the focused tests for your change. The main checks are:
+
+```powershell
+pwsh -NoProfile -File tests/run.ps1
+pwsh -NoProfile -File tests/supervisor-regressions.ps1 -RuntimeRoot .
+pwsh -NoProfile -File tests/coordination-release.ps1
+pwsh -NoProfile -File adapters/opencode/tests/install.ps1
+
+$testFiles = @(Get-ChildItem tests, adapters/opencode/tests -Filter '*.test.mjs' -File |
+  ForEach-Object FullName)
+node --test --test-concurrency=1 $testFiles
+```
+
+Other focused PowerShell suites live in `tests/`. The CI workflow lists the
+ordinary mock-only verification sequence. It is manual: select an authorized
+Windows runner's JSON label array when dispatching it. It does not start on
+pushes or pull requests.
+
+## Changes and review
+
+- Keep adapters consistent with the installed host API/CLI contract.
+- Preserve existing data, configured profiles, and modified installed files.
+- Use synthetic identities in fixtures. Do not add a real session, user path,
+  callback endpoint, private work report, or secret to source or documentation.
+- Keep runtime configuration separate from capability documentation.
+- Agent presets should inherit host permissions and model choices unless an
+  operation genuinely needs its own declared permission.
+- When documentation is installed, update `package-files.json` and check both
+  portable runtime and native-visible User-core copies.
+- Distinguish fixture results from native integration results. A successful
+  enqueue is not a completed model task.
+
+Live integration tests are separate from the default suite. Run them only
+against an explicitly selected test environment with authorization for its
+accounts, messages, model use, and cleanup. Keep detailed local evidence out
+of the repository and publish only a sanitized scope/result.
+
+See the [release checklist](docs/RELEASE-CHECKLIST.md) before preparing a
+distribution, and [SECURITY.md](SECURITY.md) for security-sensitive reports.

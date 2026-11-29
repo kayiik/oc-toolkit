@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "opencode": {
+    "url": "http://127.0.0.1:9",
+    "username": "opencode",
+    "passwordEnv": "COORD_MESSAGING_PASSWORD_UNCONFIGURED",
+    "requestTimeoutSeconds": 5
+  },
+  "allowlist": [
+    {
+      "sessionId": "ses_NOTCONFIGURED",
+      "directory": "C:\\not-configured",
+      "label": "disabled-template",
+      "role": "source"
+    }
+  ],
+  "events": {
+    "enabled": false,
+    "collectionMode": "explicit",
+    "stateDirectory": ".state",
+    "pollLimit": 10,
+    "summaryMaxChars": 400,
+    "retentionDays": 7,
+    "callbackMode": "disabled",
+    "allowLoopbackCallbacks": false,
+    "defaultTtlSeconds": 3600,
+    "maxTtlSeconds": 86400,
+    "maxAttempts": 3,
+    "deliveryTimeoutSeconds": 5,
+    "verificationCacheSeconds": 0
+  },
+  "messaging": {
+    "enabled": false,
+    "recipient": "dot-main",
+    "copilotSources": []
+  },
+  "policy": {
+    "maxHops": 2,
+    "maxTextChars": 8000,
+    "maxReadMessages": 20,
+    "maxReadChars": 2000
+  }
+}
