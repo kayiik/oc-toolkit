@@ -31,7 +31,7 @@ const report = {
   qualification: 'Real isolated native services and exact sessions. Harness-driven messages; optional bounded Codex native history/experimental queue observation. Native host may consume its queue; no autonomous model/task completion is claimed.',
   realProviderCredentialsUsed: false, existingServicesOrSessionsTargeted: false,
   transportSourceHashes: Object.fromEntries(['relay.ps1', 'relay-envelope.ps1', 'followup.ps1',
-    'opencode-session.ps1', 'codex-queue.ps1', 'codex-session.ps1'].map(file =>
+    'opencode-session.ps1', 'codex-queue.ps1', 'codex-session.ps1', 'openbot-service.ps1'].map(file =>
     [`bin/${file}`, crypto.createHash('sha256').update(fs.readFileSync(path.join(root, 'bin', file))).digest('hex')])),
 };
 const save = () => fs.writeFileSync(path.join(evidence, 'report.json'), JSON.stringify(report, null, 2));

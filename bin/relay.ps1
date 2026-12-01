@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('help','announce','list','find','forget','resolve','send','reply','receive','reconcile','read','inbox','status','discover','create','attach','resume','interrupt','delete-session','capabilities')]
+    [ValidateSet('help','announce','list','find','forget','resolve','send','reply','receive','reconcile','delivery','read','inbox','status','discover','create','attach','resume','interrupt','delete-session','capabilities')]
     [string]$Action = 'help',
     [string]$StateHome,
     [string]$To,
@@ -41,6 +41,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'opencode-session.ps1')
 . (Join-Path $PSScriptRoot 'codex-queue.ps1')
 . (Join-Path $PSScriptRoot 'codex-session.ps1')
+. (Join-Path $PSScriptRoot 'openbot-service.ps1')
 . (Join-Path $PSScriptRoot 'relay-envelope.ps1')
 if (-not $StateHome) { $StateHome = $env:COORDINATION_HOME }
 if (-not $StateHome) {
@@ -195,7 +196,7 @@ function Touch-Participant($Target) {
 function Reconcile-Record($Record) {
     if ($Record.state -in @('accepted','accepted-reconciled','unavailable')) { return $Record }
     if ($Record.target.tool -ne 'opencode') {
-        $Record.detail = 'No standalone native queue inspection is implemented here. Preserve this receipt and inspect the native thread; no resubmission was made.'
+        $Record.detail = 'No automatic admission reconciliation is implemented for this transport. Preserve this receipt and inspect the selected native destination; no resubmission was made.'
         return $Record
     }
     try {
@@ -222,7 +223,8 @@ if ($Action -eq 'help') {
     @'
 relay.ps1: lightweight participant discovery and native destination routing.
   announce, list, find, forget, resolve       optional shared participant list
-  send, reply, reconcile                     OpenCode v2 / native Codex queue
+  send, reply, reconcile                     OpenCode / Codex / OpenBot agents
+  delivery                                   read saved OpenBot delivery receipt
   read, inbox, receive, status               OpenCode v2 observation
   discover, create, attach, resume            runtime session choices
   interrupt, delete-session                  explicit native lifecycle (-Yes)
@@ -250,6 +252,9 @@ if ($Action -eq 'capabilities') {
         @{ tool = 'codex'; standaloneRelay = $true; operations = @('native-queue-send','request-native-resume','configured-app-server-receive')
            evidence = 'CLI-contract fixtures and bounded native queue/pickup/relay-return coverage on codex-cli 0.172.0. The selected host owns execution and thread settings; explicit --resume acceptance does not certify processing.'
            limits = 'Receive requires an explicit compatible app-server plus nativeRead=true for bounded history and/or experimentalQueue=true for queued inputs. No quiet-context, activity, or queue-send reconciliation is promised; native host scheduling is not controlled by queue admission.' },
+        @{ tool = 'openbot'; standaloneRelay = $true; operations = @('local-agent-send','saved-delivery-read')
+           evidence = 'OpenBot 0.81.3 Local scripts contract and isolated service fixtures; no live OpenBot account or model completion qualification.'
+           limits = 'Explicit automationDir and exact enabled agent ID only. No quiet context, native history receive, permission changes, channel/thread routing or retired remote Team HTTP. Remote Team WebRTC requires separate qualification.' },
         @{ tool = 'dot'; standaloneRelay = $false; operations = @('existing-native-source-send','existing-native-own-status','existing-native-own-reply')
            evidence = 'Native OpenCode Project-source callback, correlated own-reply read, and quiet same-source return have bounded end-to-end coverage. Other native source adapters and installation scopes need their own qualification.'
            requirement = 'Existing enabled source tool/profile and recipient route; dot is a participant, not the control plane.' }
@@ -293,6 +298,16 @@ if ($Action -eq 'reconcile') {
     Write-RelayJson $path $record
     Output $record; return
 }
+if ($Action -eq 'delivery') {
+    $path = if ($ReceiptPath) { [IO.Path]::GetFullPath($ReceiptPath) } else { Message-Path $MessageId }
+    $record = Read-RelayJson $path
+    if ($record.target.tool -cne 'openbot' -or -not (Field (Field $record 'nativeReference') 'deliveryId')) {
+        throw 'Use an existing OpenBot outgoing receipt with a confirmed native delivery ID. No destination or delivery ID is guessed.'
+    }
+    $nativeDelivery = Get-OpenBotServiceDelivery $record.target $record.nativeReference.deliveryId $TimeoutSeconds
+    Output @{state='observed';target=$record.target;receipt=$path;nativeDelivery=$nativeDelivery;detail='Native per-delivery status/answer only. Not caller attestation, independent review, general chat history or a new relay reply.'}
+    return
+}
 if ($Action -in @('send','reply')) {
     if ($TextFile) {
         if ($PSBoundParameters.ContainsKey('Text')) { throw 'Use -Text or -TextFile, not both.' }
@@ -308,7 +323,10 @@ if ($Action -in @('send','reply')) {
         $target = Address $returnAddress
     } else { $target = Destination }
     if ($target.tool -eq 'dot') { Output (Native-Requirement $target); return }
-    if ($target.tool -notin @('opencode','codex')) { Output @{ state = 'unsupported'; submitted = $false; target = $target; detail = 'No implemented standalone transport for this tool. Use a verified native path or manual relay.' }; return }
+    if ($target.tool -eq 'openbot' -and (-not (Test-OpenBotLocalAddress $target) -or $Delivery -eq 'context')) {
+        Output @{state='unsupported';submitted=$false;target=$target;detail='OpenBot only supports explicit Local scripts agent admission here, not quiet context, channel/thread or retired remote HTTP. No service request was made.'}; return
+    }
+    if ($target.tool -notin @('opencode','codex','openbot')) { Output @{ state = 'unsupported'; submitted = $false; target = $target; detail = 'No implemented standalone transport for this tool. Use a verified native path or manual relay.' }; return }
     if ($target.tool -eq 'codex' -and $Delivery -eq 'context') { Output @{state='unsupported';submitted=$false;target=$target;detail='Native Codex queue does not promise quiet context. No command was run.'}; return }
     if ($Wake -and $target.tool -ne 'codex') { throw '-Wake is a Codex queue resume request. OpenCode uses -Delivery active|context.' }
     $sender = [ordered]@{}
@@ -347,6 +365,8 @@ if ($Action -in @('send','reply')) {
         if ($target.tool -eq 'opencode') {
             $connection = Connection $target
             $null = Get-OpenCodeSession $connection $target.session ([string](Field $target.route 'directory' ''))
+        } elseif ($target.tool -eq 'openbot') {
+            $null = Get-OpenBotServiceAgent $target $TimeoutSeconds
         }
         $marker = "[relay:$MessageId]"
         $lines = @($marker)
@@ -358,6 +378,7 @@ if ($Action -in @('send','reply')) {
         $lines += @('', $Text)
         $record = [ordered]@{ schemaVersion = 1; messageId = $MessageId; target = $target; sender = $sender; replyTo = $returnAddress; inReplyTo = $InReplyTo; body = $Text; delivery = $Delivery; payloadHash = $payloadHash; marker = $marker; state = 'prepared'; receipt = $path; createdAt = [DateTimeOffset]::UtcNow.ToString('o'); nativeReference = $null; detail = $null }
         if ($CorrelationId) { $record.correlationId = $CorrelationId }
+        if ($target.tool -eq 'openbot') { $record.nativeKey = 'relay-' + (Hash @{messageId=$MessageId;payloadHash=$payloadHash}) }
         Write-RelayJson $path $record
         $record.state = 'unknown'
         $record.attemptedAt = [DateTimeOffset]::UtcNow.ToString('o')
@@ -370,6 +391,10 @@ if ($Action -in @('send','reply')) {
                     -RemoteAuthTokenEnv ([string](Field $target.route 'remoteAuthTokenEnv' '')) -CodexHome ([string](Field $target.route 'codexHome' ''))
                 $record.state = $native.state; $record.detail = $native.detail
                 $record.exitCode = $native.exitCode; $record.wakeRequested = [bool]$Wake
+            } elseif ($target.tool -eq 'openbot') {
+                $native = Submit-OpenBotServiceMessage $target ($lines -join "`n") $record.nativeKey $TimeoutSeconds
+                $record.state = 'accepted'; $record.nativeReference = $native
+                $record.detail = 'OpenBot local service admitted this exact-agent message. Native queue acceptance is not delivery, a completed turn, independent review or private-chat history access.'
             } else {
                 $endpoint = if ($Delivery -eq 'context') { 'synthetic' } else { 'prompt' }
                 $body = @{ text = ($lines -join "`n"); resume = ($Delivery -eq 'active'); delivery = 'queue' }

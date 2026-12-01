@@ -16,6 +16,8 @@ Run the focused tests for your change. The main checks are:
 pwsh -NoProfile -File tests/run.ps1
 pwsh -NoProfile -File tests/supervisor-regressions.ps1 -RuntimeRoot .
 pwsh -NoProfile -File tests/coordination-release.ps1
+pwsh -NoProfile -File tests/openbot-service.ps1
+pwsh -NoProfile -File tests/mcp-protocol.ps1
 pwsh -NoProfile -File adapters/opencode/tests/install.ps1
 
 $testFiles = @(Get-ChildItem tests, adapters/opencode/tests -Filter '*.test.mjs' -File |
@@ -48,6 +50,11 @@ Keep generated native IDs and transcripts in the ignored evidence directory.
 The harness stops only its own development children and preserves its evidence,
 including failures. Native queue admission does not promise an idle host stays
 idle, processing succeeds, or a task is complete.
+
+Service connector fixtures do not use OpenBot/Muse/Gemini accounts. Their
+separate live and installation gates are in
+[SERVICE-CONNECTORS.md](docs/SERVICE-CONNECTORS.md). Keep protocol fixtures neutral:
+changing a fixture client's name does not prove that product called a tool.
 
 ## Changes and review
 

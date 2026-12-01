@@ -16,6 +16,8 @@ profiles, or recipient subscriptions are runtime setup issues; see [RUNTIME.md](
 | Codex source to dot | Packaged native-hook candidate and passive own-reply reads. | Isolated fixtures; not yet end-to-end qualified. No automatic Codex wake from a reply. |
 | GitHub Copilot CLI | Staged source-only extension/backend binding. | Isolated SDK/backend tests. Installed extension lifecycle and live delivery are not yet qualified. |
 | Claude Code | Tool-neutral guidance may be read by the host. | No native toolkit source adapter or lifecycle integration. |
+| OpenBot service | Exact enabled agent admission through an explicitly selected Local scripts store; saved native delivery status/answer read. | Versioned 0.81.3 contract and synthetic service/security fixtures. No live account/model qualification, quiet context, general history receive, remote Team transport or channel/thread substitution. |
+| Muse / Gemini Apps connector candidate | Existing MCP server can negotiate the standard `2025-11-25` tool-only dialect, retaining current ChatGPT/dot defaults. | Neutral stdio/loopback HTTP protocol and scoped-tool fixtures only. Real client login/tool calling, existing public ingress/auth and native private-chat delivery are separate, unverified gates. |
 
 The OpenCode v2 source plugin is pinned to `@opencode/plugin@2.4.1`.
 The standalone Codex queue contract was checked against CLI `0.172.0`.
@@ -54,6 +56,10 @@ coordination features.
   cross-harness lifecycle control are not implemented.
 - Copilot live extension lifecycle and Codex-to-dot end-to-end behavior need
   separate qualification before being advertised as supported.
+- OpenBot native Team channel/thread access needs a qualified host-bound
+  reusable client/workflow seam; see [SERVICE-CONNECTORS.md](SERVICE-CONNECTORS.md).
+- Muse/Gemini personal-service tool use and private-chat delivery are not
+  established by a coding CLI, inference API, or local MCP fixture.
 - The packaged runtime targets Windows/PowerShell 7; cross-platform hosting
   and broader concurrency hardening are not qualified.
 

@@ -44,6 +44,10 @@ jobs:
         run: pwsh -NoProfile -File tests/codex-endpoint.ps1
       - name: Check Codex receive boundaries
         run: pwsh -NoProfile -File tests/codex-receive.ps1
+      - name: Check configured OpenBot local service
+        run: pwsh -NoProfile -File tests/openbot-service.ps1
+      - name: Check isolated MCP protocol negotiation
+        run: pwsh -NoProfile -File tests/mcp-protocol.ps1
       - name: Managed workflow
         run: pwsh -NoProfile -File tests/coordination-release.ps1
       - name: Supervisor
