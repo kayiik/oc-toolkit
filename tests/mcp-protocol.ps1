@@ -109,6 +109,20 @@ try {
     $null=Rpc $standard $null 'notifications/unknown'
     $ping=Rpc $standard 13 ping
     Check ($ping.id -eq 13 -and $ping.ContainsKey('result')) 'unknown standard notifications do not inject stray error responses onto stdio'
+    $enabledConfig=$config.Clone()
+    $enabledConfig.messaging=@{enabled=$true;recipient='fixture-recipient'}
+    $enabledFile=Join-Path $temp 'recipient-enabled.json'
+    [IO.File]::WriteAllText($enabledFile,($enabledConfig|ConvertTo-Json -Depth 20))
+    $scopedStandard=Start-Fixture $server @('-Config',$enabledFile)
+    $scopedLegacy=Start-Fixture $server @('-Config',$enabledFile)
+    $null=Rpc $scopedStandard 1 initialize (Init)
+    $null=Rpc $scopedStandard $null 'notifications/initialized'
+    $null=Rpc $scopedLegacy 1 initialize (Init '2026-07-28')
+    $standardNames=@((Rpc $scopedStandard 2 'tools/list').result.tools|ForEach-Object name)
+    $legacyNames=@((Rpc $scopedLegacy 2 'tools/list').result.tools|ForEach-Object name)
+    Check ($standardNames.Count -eq 4 -and $standardNames -notcontains 'message_reply' -and $legacyNames -contains 'message_reply') 'an enabled legacy recipient profile cannot leak native reply tools into the standard dialect'
+    $recipientDenied=Rpc $scopedStandard 3 'tools/call' @{name='message_reply';arguments=@{}}
+    Check ($recipientDenied.error.code -eq -32602 -and $recipientDenied.error.data.code -eq 'unknown_tool') 'hidden native recipient tools are also refused at dispatch, not merely omitted from discovery'
     $unknown=Start-Fixture $server @('-Config',$configFile)
     $fallback=Rpc $unknown 1 initialize (Init '1900-01-01')
     Check ($fallback.result.protocolVersion -ceq '2026-07-28') 'unsupported initialization versions receive an actually supported fallback, never a fabricated compatibility claim'

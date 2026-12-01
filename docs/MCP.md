@@ -80,6 +80,11 @@ custom `events/*` or `server/discover` methods. Only these two dialects are
 advertised; an unknown initialize version receives the existing supported
 default, which an incompatible client must reject.
 
+The standard dialect lists and dispatches only the four pinned management tools.
+It refuses native `message_read`/`message_reply` even if the same legacy profile
+enables those recipient tools. Existing native source/recipient interfaces keep
+their separate default dialect and caller/enrollment checks.
+
 Stdio tracks lifecycle per process/connection, with no HTTP headers or sessions.
 Standard clients send `notifications/initialized` before normal tool operations.
 Legacy lifecycle behavior is preserved for existing integrations.

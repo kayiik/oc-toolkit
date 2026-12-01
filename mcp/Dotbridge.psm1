@@ -1397,10 +1397,16 @@ function Invoke-DotbridgeMcpRequest {
                 }
             }
             'tools/list' {
-                $result = @{ tools = @(Get-DotbridgeToolDefinitions -Config $Config) }
+                $tools = if ($ProtocolVersion -ceq '2025-11-25') {
+                    @(Get-DotbridgeLegacyToolDefinitions -Config $Config)
+                } else { @(Get-DotbridgeToolDefinitions -Config $Config) }
+                $result = @{ tools = @($tools) }
             }
             'tools/call' {
                 $name = [string](Get-DotbridgeProperty -Object $params -Name 'name' -Default '')
+                if ($ProtocolVersion -ceq '2025-11-25' -and $name -cnotin @('sessions_list','session_read','session_send','session_reconcile')) {
+                    Throw-DotbridgeError -Code 'unknown_tool' -Message 'The standard dialect exposes only explicitly pinned management tools, not native recipient/source tools.'
+                }
                 $arguments = Get-DotbridgeProperty -Object $params -Name 'arguments' -Default @{}
                 $result = Invoke-DotbridgeTool -Config $Config -Name $name -Arguments $arguments
             }
