@@ -8,6 +8,7 @@ param(
     [string]$From,
     [string]$Text,
     [string]$QuestionId,
+    [ValidateSet('active','context')][string]$Delivery = 'active',
     [ValidateRange(1,10080)][int]$EveryMinutes = 15,
     [ValidateRange(1,1000)][int]$MaxNudges = 2,
     [string]$ExpiresAt,
@@ -16,12 +17,14 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'opencode-session.ps1')
+. (Join-Path $PSScriptRoot 'relay-envelope.ps1')
 $relay = Join-Path $PSScriptRoot 'relay.ps1'
 if ($Action -eq 'help') {
     @'
 followup.ps1: optional finite nudges, independent of coordinator/task configuration.
   arm -Id <name> -To <participant> -Text <nudge> -ExpiresAt <ISO time>
-      [-QuestionId <relay message id>] [-EveryMinutes 15] [-MaxNudges 2]
+      [-QuestionId <relay message id>] [-Delivery active|context]
+      [-EveryMinutes 15] [-MaxNudges 2]
   once -Id <name>          perform one due check; -ForceDue is for deliberate checks
   run -Id <name>           explicitly run finite checks until expiry/limit/stop/reply
   status -Id <name>        inspect without waking
@@ -59,15 +62,31 @@ function Cycle {
         if (Test-Path -LiteralPath $stopPath) { $record.state = 'stopped'; $record.lastCheck = 'cancelled' }
         elseif ($now -ge [DateTimeOffset]::Parse($record.expiresAt)) { $record.state = 'expired'; $record.lastCheck = 'expiry-reached' }
         elseif ($record.questionId) {
-            $folder = Join-Path $StateHome 'messages'
-            $answer = @(if (Test-Path -LiteralPath $folder) {
-                Get-ChildItem -LiteralPath $folder -Filter '*.json' | ForEach-Object {
+            $returnAddress = Get-OpenCodeProperty $record 'returnAddress'
+            if ($returnAddress -and ($returnAddress.tool -eq 'opencode' -or
+                ($returnAddress.tool -eq 'codex' -and (
+                    [bool](Get-OpenCodeProperty $returnAddress.route 'experimentalQueue' $false) -or
+                    [bool](Get-OpenCodeProperty $returnAddress.route 'nativeRead' $false))))) {
+                try { $null = Relay-Call receive @{ AddressJson=($returnAddress | ConvertTo-Json -Depth 20 -Compress); Limit=100 } }
+                catch { $record.lastCheck = 'native receive unavailable; checking saved receipts only' }
+            }
+            $folders = @(Join-Path $StateHome 'messages')
+            if ($returnAddress) { $folders += Join-Path $StateHome "incoming/$(Get-RelayFingerprint $returnAddress)" }
+            $answer = @(
+                foreach ($folder in $folders) {
+                if (-not (Test-Path -LiteralPath $folder)) { continue }
+                Get-ChildItem -LiteralPath $folder -Filter '*.json' -File -Recurse | ForEach-Object {
                     $message = Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json -AsHashtable -Depth 40
                     $matchesQuestion = $message.inReplyTo -ceq $record.questionId
                     $matchesNudge = $record.lastMessageId -and $message.inReplyTo -ceq $record.lastMessageId
-                    if (($matchesQuestion -or $matchesNudge) -and $message.messageId -cne $record.lastMessageId -and $message.state -in @('accepted','accepted-reconciled')) { $message.messageId }
+                    $routeMatches = -not $returnAddress -or (
+                        (Get-RelayFingerprint $message.target) -ceq (Get-RelayFingerprint $returnAddress) -and
+                        (Get-RelayFingerprint (Get-OpenCodeProperty $message.sender 'address')) -ceq (Get-RelayFingerprint $record.target))
+                    $ownNudge = ([string]$message.messageId).StartsWith("followup_$Id-", [StringComparison]::Ordinal)
+                    if ($routeMatches -and -not $ownNudge -and ($matchesQuestion -or $matchesNudge) -and $message.state -in @('accepted','accepted-reconciled','received')) { $message.messageId }
                 }
-            })
+                }
+            )
             if ($answer.Count) { $record.state = 'reply-observed'; $record.lastCheck = 'Inspect the correlated reply; transport does not certify the answer.' }
         }
         if ($record.state -eq 'active' -and $record.attempts -ge $record.maxNudges) { $record.state = 'exhausted'; $record.lastCheck = 'limit-reached' }
@@ -96,8 +115,15 @@ function Cycle {
                     $record.lastCheck = 'attempt persisted before transport'
                     Save-Followup $record
                     $arguments = @{AddressJson=$address; Text=$record.text; MessageId=$record.lastMessageId}
+                    $arguments.Delivery = [string](Get-OpenCodeProperty $record 'delivery' 'active')
                     if ($record.from) { $arguments.From = $record.from }
-                    if ($record.questionId) { $arguments.Context = "Follow-up on message $($record.questionId); this is a reminder, not an answer." }
+                    $returnAddress = Get-OpenCodeProperty $record 'returnAddress'
+                    if ($returnAddress) { $arguments.ReplyAddressJson = $returnAddress | ConvertTo-Json -Depth 20 -Compress }
+                    if ($record.questionId) {
+                        $arguments.InReplyTo = $record.questionId
+                        $arguments.CorrelationId = [string](Get-OpenCodeProperty $record 'correlationId' $record.questionId)
+                        $arguments.Context = "Follow-up on message $($record.questionId); this is a reminder, not an answer."
+                    }
                     $sent = Relay-Call send $arguments
                     $record.lastCheck = [string]$sent.state
                 }
@@ -122,6 +148,21 @@ switch ($Action) {
         try {
             if (Test-Path -LiteralPath $path) { throw 'Follow-up ID already exists. Inspect or stop it; choose a new ID for new work.' }
             $record = [ordered]@{ id=$Id; state='active'; target=$target; from=$From; text=$Text; questionId=$QuestionId; everyMinutes=$EveryMinutes; maxNudges=$MaxNudges; attempts=0; expiresAt=$expiry.ToString('o'); nextAt=[DateTimeOffset]::UtcNow.AddMinutes($EveryMinutes).ToString('o'); lastMessageId=$null; lastCheck='armed; no runner started' }
+            $record.delivery = $Delivery
+            if ($From) {
+                $record.returnAddress = Relay-Call resolve @{To=$From}
+                $source = @(Relay-Call find @{To=$From})
+                if ($source.Count -ne 1) { throw 'Follow-up sender is not a unique configured participant.' }
+                $record.from = $source[0].id
+            }
+            if ($QuestionId) {
+                $questionPath = Join-Path $StateHome "messages/$QuestionId.json"
+                if (-not (Test-Path -LiteralPath $questionPath)) { throw 'Question receipt is missing; no follow-up was armed.' }
+                $question = Get-Content -Raw -LiteralPath $questionPath | ConvertFrom-Json -AsHashtable -Depth 40
+                if ((Get-RelayFingerprint $question.target) -cne (Get-RelayFingerprint $target)) { throw 'Question belongs to another destination; no follow-up was armed.' }
+                $record.correlationId = [string](Get-OpenCodeProperty $question 'correlationId' $QuestionId)
+                if (-not $From -and $question.replyTo) { $record.returnAddress = $question.replyTo }
+            }
             Save-Followup $record
             @{ record=$record; runnerStarted=$false } | ConvertTo-Json -Depth 30
         } finally { $guard.Dispose() }

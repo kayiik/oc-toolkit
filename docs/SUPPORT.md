@@ -8,9 +8,9 @@ profiles, or recipient subscriptions are runtime setup issues; see [RUNTIME.md](
 
 | Path | Implemented operations | Verification and actual boundaries |
 | --- | --- | --- |
-| OpenCode v2 relay | Native discovery, explicit session creation, send/reply, active or quiet context, history/inbox/status, reconciliation, resume requests, attach command output, interrupt and deliberate deletion. | Isolated fixtures and bounded native worker/reviewer exchanges. The host owns execution and terminal attachment; a returned attach command does not open a terminal. |
+| OpenCode v2 relay | Native discovery, explicit session creation, send/reply, bounded receive into independent state, active or quiet context, history/inbox/status, reconciliation, resume requests, attach command output, interrupt and deliberate deletion. | Fixtures, bounded worker/reviewer exchanges, and isolated native transport continuity. Received envelope identities remain assertions, not caller attestation. The host owns execution and terminal attachment. |
 | Optional managed OpenCode workflow | Assignments, correlated questions/answers, report/acceptance, ownership revisions, finite supervision, handoff and conservative cleanup. | Local regression coverage and bounded native lifecycle exercises. Records are local coordination evidence, not cryptographic caller attestation or a lock against unrelated editors. |
-| Codex standalone queue | Queue to an explicit native thread; optionally request native resume. | CLI-contract fixtures and a bounded native queue/pickup/relay-return exchange. No standalone quiet-context, queue-read, or activity adapter. Resume acceptance does not certify processing. |
+| Codex standalone/native app-server | Queue to an explicit native thread; optionally request resume. An explicitly configured app-server can receive bounded native history; queue observation is separately experimental/opt-in. | CLI/schema fixtures and isolated native OpenCode/Codex assignment, follow-up, queue/history and return routing. Transport qualification is harness-driven, not autonomous task completion. No quiet-context, general activity or automatic queue-send reconciliation. |
 | OpenCode/Codex profile-bound peer route | Native-bound source send/status, targeted queueing, correlated return through the configured native hook path. | Fixture coverage and a bounded native ask/answer exchange. Hook trust and exact source enrollment belong to runtime setup; broader lifecycle automation is not provided. |
 | OpenCode source to dot | Native-bound own-message send/status/reply-read, callback delivery, correlated quiet return. | Fixture coverage and a bounded native Project-source roundtrip. This does not automatically qualify every installation scope or recipient transport. |
 | Codex source to dot | Packaged native-hook candidate and passive own-reply reads. | Isolated fixtures; not yet end-to-end qualified. No automatic Codex wake from a reply. |
@@ -48,7 +48,8 @@ coordination features.
 ## Genuine feature gaps
 
 - Native adapters for additional harnesses must be implemented and tested.
-- The Codex standalone route has no quiet delivery or native queue-read/activity interface.
+- Codex quiet delivery and general native activity observation are not implemented;
+  app-server history/experimental queue receive does not certify model execution.
 - Automatic native UI takeover, universal permission handling, and general
   cross-harness lifecycle control are not implemented.
 - Copilot live extension lifecycle and Codex-to-dot end-to-end behavior need

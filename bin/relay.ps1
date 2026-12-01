@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('help','announce','list','find','forget','resolve','send','reply','reconcile','read','inbox','status','discover','create','attach','resume','interrupt','delete-session','capabilities')]
+    [ValidateSet('help','announce','list','find','forget','resolve','send','reply','receive','reconcile','read','inbox','status','discover','create','attach','resume','interrupt','delete-session','capabilities')]
     [string]$Action = 'help',
     [string]$StateHome,
     [string]$To,
@@ -20,11 +20,13 @@ param(
     [string]$From,
     [string]$ReplyTo,
     [string]$ReplyAddressFile,
+    [string]$ReplyAddressJson,
     [string]$Text,
     [string]$TextFile,
     [string]$Context,
     [string]$MessageId,
     [string]$InReplyTo,
+    [string]$CorrelationId,
     [string]$ReceiptPath,
     [ValidateSet('active','context')][string]$Delivery = 'active',
     [switch]$Wake,
@@ -38,6 +40,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'opencode-session.ps1')
 . (Join-Path $PSScriptRoot 'codex-queue.ps1')
+. (Join-Path $PSScriptRoot 'codex-session.ps1')
+. (Join-Path $PSScriptRoot 'relay-envelope.ps1')
 if (-not $StateHome) { $StateHome = $env:COORDINATION_HOME }
 if (-not $StateHome) {
     $base = [Environment]::GetFolderPath('LocalApplicationData')
@@ -105,21 +109,75 @@ function Connection($Target) {
     [ordered]@{ url = $url; username = [string](Field $Target.route 'username' 'opencode'); passwordEnv = [string](Field $Target.route 'passwordEnv' 'OPENCODE_SERVER_PASSWORD') }
 }
 function Canonical($Value) {
-    if ($Value -is [Collections.IDictionary]) {
-        $ordered = [ordered]@{}
-        foreach ($key in @($Value.Keys | Sort-Object)) { $ordered[$key] = Canonical $Value[$key] }
-        return $ordered
-    }
-    if ($Value -is [array]) { return ,@($Value | ForEach-Object { Canonical $_ }) }
-    $Value
+    ConvertTo-RelayCanonical $Value
 }
 function Hash($Value) {
-    $bytes = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject (Canonical $Value) -Depth 40 -Compress))
-    [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+    Get-RelayFingerprint $Value
 }
 function Message-Path([string]$Id) {
     if ($Id -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$') { throw 'Message/request ID must use 1-96 letters, digits, dot, underscore, or hyphen.' }
     Join-Path $StateHome "messages/$Id.json"
+}
+function Reply-Record([string]$Id) {
+    $outgoing = Message-Path $Id
+    if (Test-Path -LiteralPath $outgoing) { return Read-RelayJson $outgoing }
+    $folder = Join-Path $StateHome 'incoming'
+    $candidates = @(if (Test-Path -LiteralPath $folder) {
+        Get-ChildItem -LiteralPath $folder -Filter "$Id.json" -File -Recurse | ForEach-Object FullName
+    })
+    if ($From) {
+        $self = (Select-Participant $From).address
+        $candidates = @($candidates | Where-Object { (Hash (Read-RelayJson $_).target) -ceq (Hash $self) })
+    }
+    if ($candidates.Count -ne 1) { throw 'No unique incoming receipt. Use -ReceiptPath, or -From with the exact receiving participant.' }
+    Read-RelayJson $candidates[0]
+}
+function Receive-Native($Target) {
+    $observations = @()
+    if ($Target.tool -eq 'opencode') {
+        $connection = Connection $Target
+        $null = Get-OpenCodeSession $connection $Target.session ([string](Field $Target.route 'directory' ''))
+        $history = @(Invoke-OpenCodeApi $connection GET "/session/$($Target.session)/message?limit=$Limit&order=desc" '' $null)
+        foreach ($message in $history) { $observations += @{ message=$message; observedIn='history' } }
+        $inbox = @(Invoke-OpenCodeApi $connection GET "/session/$($Target.session)/inbox" '' $null)
+        foreach ($message in $inbox) { $observations += @{ message=$message; observedIn='native-inbox' } }
+    } elseif ($Target.tool -eq 'codex') {
+        foreach ($message in @(Get-CodexNativeMessages $Target $Limit $TimeoutSeconds)) { $observations += @{message=$message;observedIn=$message.observedIn} }
+    } else { throw 'No native receive adapter for the selected tool.' }
+    $results = @{}
+    foreach ($observation in $observations) {
+        $message = $observation.message
+        $role = [string](Field $message 'type' (Field (Field $message 'info') 'role' ''))
+        if ($role -notin @('user','synthetic')) { continue }
+        $envelope = ConvertFrom-RelayEnvelope (Get-RelayNativeText $message)
+        if (-not $envelope) { continue }
+        try { $returnAddress = if ($envelope.replyTo) { Address $envelope.replyTo } else { $null } }
+        catch { continue }
+        $sourceKey = Hash $(if ($returnAddress) { @{address=$returnAddress} } else { @{label=$envelope.senderLabel} })
+        $incomingPath = Join-Path $StateHome "incoming/$(Hash $Target)/$sourceKey/$($envelope.messageId).json"
+        $payloadHash = Hash @{ target=$Target; sender=$envelope.senderLabel; replyTo=$returnAddress; body=$envelope.body; inReplyTo=$envelope.inReplyTo; correlationId=$envelope.correlationId }
+        [IO.Directory]::CreateDirectory((Split-Path -Parent $incomingPath)) | Out-Null
+        $guard = [IO.File]::Open("$incomingPath.lock", 'OpenOrCreate', 'ReadWrite', 'None')
+        try {
+            if (Test-Path -LiteralPath $incomingPath) {
+                $record = Read-RelayJson $incomingPath
+                if ($record.payloadHash -cne $payloadHash) { throw 'Incoming message ID conflicts with an already observed payload; no receipt was replaced.' }
+            } else {
+                $record = [ordered]@{
+                    schemaVersion=1; direction='incoming'; messageId=$envelope.messageId; target=$Target
+                    sender=@{ label=$envelope.senderLabel; address=$returnAddress; attested=$false }
+                    replyTo=$returnAddress; inReplyTo=$envelope.inReplyTo; correlationId=$envelope.correlationId
+                    body=$envelope.body; state='received'; payloadHash=$payloadHash; receipt=$incomingPath
+                    observedIn=$observation.observedIn; nativeReference=(Field $message 'id' (Field (Field $message 'info') 'id'))
+                    receivedAt=[DateTimeOffset]::UtcNow.ToString('o')
+                    detail='Observed in the explicitly selected native destination. Envelope sender/return address are assertions, not native caller authentication. No reply, enrollment or wake was performed.'
+                }
+                Write-RelayJson $incomingPath $record
+            }
+            $results[$incomingPath] = $record
+        } finally { $guard.Dispose() }
+    }
+    @($results.Values)
 }
 function Touch-Participant($Target) {
     if (-not (Test-Path -LiteralPath $registryPath)) { return }
@@ -165,7 +223,7 @@ if ($Action -eq 'help') {
 relay.ps1: lightweight participant discovery and native destination routing.
   announce, list, find, forget, resolve       optional shared participant list
   send, reply, reconcile                     OpenCode v2 / native Codex queue
-  read, inbox, status                        OpenCode v2 observation
+  read, inbox, receive, status               OpenCode v2 observation
   discover, create, attach, resume            runtime session choices
   interrupt, delete-session                  explicit native lifecycle (-Yes)
   capabilities                               operation-specific support
@@ -173,7 +231,10 @@ Use -StateHome <durable directory>, COORDINATION_HOME, or the per-user default.
 Addresses: -To <label/id>, -AddressFile <json>, -AddressJson <json>,
 or -Session <native id> -Server <origin> [-Directory <working directory>].
 send/reply: -Text/-TextFile, optional -From/-ReplyTo/-InReplyTo/-Context,
--MessageId <stable key>, -Delivery active|context. Context uses resume:false.
+-MessageId <stable key>, -CorrelationId <root>, -Delivery active|context.
+receive imports bounded native envelopes into this StateHome; it never wakes.
+reply can use that incoming receipt even when peers do not share a StateHome.
+Return addresses are assertions, not authentication or enrollment authority.
 Codex supports queue submission (not quiet context); -Wake explicitly requests
 its documented --resume. Acceptance does not guarantee consumption or resume.
 No task state, coordinator, watcher, or cloud subscription is created.
@@ -184,11 +245,11 @@ See docs/COMMUNICATION.md and docs/PROTOCOL.md.
 if ($Action -eq 'capabilities') {
     $rows = @(
         @{ tool = 'opencode'; transport = 'OpenCode v2 /api'; standaloneRelay = $true
-           operations = @('send','context','read','inbox','reconcile','status','discover','create','attach','resume','interrupt','delete-session')
+           operations = @('send','context','read','inbox','receive','reconcile','status','discover','create','attach','resume','interrupt','delete-session')
            evidence = 'Operation-specific fixtures and bounded native evidence; see docs/COMMUNICATION.md. No universal read/completion guarantee.' },
-        @{ tool = 'codex'; standaloneRelay = $true; operations = @('native-queue-send','request-native-resume')
+        @{ tool = 'codex'; standaloneRelay = $true; operations = @('native-queue-send','request-native-resume','configured-app-server-receive')
            evidence = 'CLI-contract fixtures and bounded native queue/pickup/relay-return coverage on codex-cli 0.172.0. The selected host owns execution and thread settings; explicit --resume acceptance does not certify processing.'
-           limits = 'No quiet-context, read, activity, or standalone native-queue reconciliation. Existing profile-bound source tools remain a separate path.' },
+           limits = 'Receive requires an explicit compatible app-server plus nativeRead=true for bounded history and/or experimentalQueue=true for queued inputs. No quiet-context, activity, or queue-send reconciliation is promised; native host scheduling is not controlled by queue admission.' },
         @{ tool = 'dot'; standaloneRelay = $false; operations = @('existing-native-source-send','existing-native-own-status','existing-native-own-reply')
            evidence = 'Native OpenCode Project-source callback, correlated own-reply read, and quiet same-source return have bounded end-to-end coverage. Other native source adapters and installation scopes need their own qualification.'
            requirement = 'Existing enabled source tool/profile and recipient route; dot is a participant, not the control plane.' }
@@ -239,8 +300,9 @@ if ($Action -in @('send','reply')) {
     }
     if ([string]::IsNullOrWhiteSpace($Text)) { throw 'A nonempty -Text or -TextFile is required.' }
     if ($Action -eq 'reply') {
-        $incoming = Read-RelayJson $(if ($ReceiptPath) { $ReceiptPath } else { Message-Path $InReplyTo })
+        $incoming = if ($ReceiptPath) { Read-RelayJson $ReceiptPath } else { Reply-Record $InReplyTo }
         $InReplyTo = [string]$incoming.messageId
+        if (-not $CorrelationId) { $CorrelationId = [string](Field $incoming 'correlationId' $incoming.messageId) }
         $returnAddress = Field $incoming 'replyTo'
         if (-not $returnAddress) { throw 'This message has no reply address. Ask for one or use send with an explicit destination.' }
         $target = Address $returnAddress
@@ -259,9 +321,17 @@ if ($Action -in @('send','reply')) {
     }
     if ($ReplyTo) { $returnAddress = (Select-Participant $ReplyTo).address }
     if ($ReplyAddressFile) { $returnAddress = Address (Read-RelayJson $ReplyAddressFile) }
+    if ($ReplyAddressJson) {
+        if ($ReplyAddressFile -or $ReplyTo) { throw 'Choose one explicit reply-address source.' }
+        $returnAddress = Address ($ReplyAddressJson | ConvertFrom-Json -AsHashtable -Depth 30)
+    }
     if (-not $MessageId) { $MessageId = 'msg_' + [guid]::NewGuid().ToString('N') }
+    if ($CorrelationId -and $CorrelationId -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$') { throw 'Invalid correlation ID.' }
+    if ($InReplyTo -and $InReplyTo -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$') { throw 'Invalid in-reply-to ID.' }
+    if ($From -match '[\r\n]' -or $Context -match '[\r\n]') { throw 'Envelope header values must be single-line; put multiline content in -Text.' }
     $path = Message-Path $MessageId
     $payload = [ordered]@{ target = $target; body = $Text; sender = $sender; replyTo = $returnAddress; inReplyTo = $InReplyTo; context = $Context; delivery = $Delivery; wake = [bool]$Wake }
+    if ($CorrelationId) { $payload.correlationId = $CorrelationId }
     $payloadHash = Hash $payload
     [IO.Directory]::CreateDirectory((Split-Path -Parent $path)) | Out-Null
     $guard = [IO.File]::Open("$path.lock", 'OpenOrCreate', 'ReadWrite', 'None')
@@ -283,16 +353,21 @@ if ($Action -in @('send','reply')) {
         if ($From) { $lines += "from: $From" }
         if ($returnAddress) { $lines += 'reply-to: ' + (ConvertTo-Json -InputObject $returnAddress -Depth 20 -Compress) }
         if ($InReplyTo) { $lines += "in-reply-to: $InReplyTo" }
+        if ($CorrelationId) { $lines += "correlation-id: $CorrelationId" }
         if ($Context) { $lines += "context: $Context" }
         $lines += @('', $Text)
         $record = [ordered]@{ schemaVersion = 1; messageId = $MessageId; target = $target; sender = $sender; replyTo = $returnAddress; inReplyTo = $InReplyTo; body = $Text; delivery = $Delivery; payloadHash = $payloadHash; marker = $marker; state = 'prepared'; receipt = $path; createdAt = [DateTimeOffset]::UtcNow.ToString('o'); nativeReference = $null; detail = $null }
+        if ($CorrelationId) { $record.correlationId = $CorrelationId }
         Write-RelayJson $path $record
         $record.state = 'unknown'
         $record.attemptedAt = [DateTimeOffset]::UtcNow.ToString('o')
         Write-RelayJson $path $record
         try {
             if ($target.tool -eq 'codex') {
-                $native = Submit-CodexQueue $target.session ($lines -join "`n") ([string](Field $target.route 'codexPath' 'codex')) ([string](Field $target.route 'directory' '')) ([bool]$Wake) $TimeoutSeconds
+                $native = Submit-CodexQueue -Session $target.session -Text ($lines -join "`n") `
+                    -Program ([string](Field $target.route 'codexPath' 'codex')) -Directory ([string](Field $target.route 'directory' '')) `
+                    -Wake ([bool]$Wake) -TimeoutSeconds $TimeoutSeconds -Remote ([string](Field $target.route 'remote' '')) `
+                    -RemoteAuthTokenEnv ([string](Field $target.route 'remoteAuthTokenEnv' '')) -CodexHome ([string](Field $target.route 'codexHome' ''))
                 $record.state = $native.state; $record.detail = $native.detail
                 $record.exitCode = $native.exitCode; $record.wakeRequested = [bool]$Wake
             } else {
@@ -350,6 +425,10 @@ if ($Action -in @('discover','create')) {
 }
 $target = Destination
 if ($Action -eq 'resolve') { Output $target; return }
+if ($Action -eq 'receive') {
+    if ($target.tool -notin @('opencode','codex')) { Output @{state='unsupported';submitted=$false;target=$target}; return }
+    Output @(Receive-Native $target); return
+}
 if ($target.tool -ne 'opencode') {
     if ($target.tool -eq 'dot') { Output (Native-Requirement $target) }
     else { Output @{ state = 'unsupported'; submitted = $false; target = $target } }
@@ -375,4 +454,4 @@ switch ($Action) {
         Output @{ deleted = $target; registryChanged = $false }
     }
 }
-if ($Action -in @('status','read','inbox','attach','resume')) { Touch-Participant $target }
+if ($Action -in @('status','read','inbox','receive','attach','resume')) { Touch-Participant $target }

@@ -38,6 +38,12 @@ jobs:
           node --test --test-concurrency=1 $testFiles
       - name: Relay
         run: pwsh -NoProfile -File tests/relay.ps1
+      - name: Check independent relay states
+        run: pwsh -NoProfile -File tests/relay-isolation.ps1
+      - name: Check explicit Codex endpoint routing
+        run: pwsh -NoProfile -File tests/codex-endpoint.ps1
+      - name: Check Codex receive boundaries
+        run: pwsh -NoProfile -File tests/codex-receive.ps1
       - name: Managed workflow
         run: pwsh -NoProfile -File tests/coordination-release.ps1
       - name: Supervisor

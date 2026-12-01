@@ -28,6 +28,27 @@ ordinary mock-only verification sequence. It is manual: select an authorized
 Windows runner's JSON label array when dispatching it. It does not start on
 pushes or pull requests.
 
+### Opt-in native transport qualification
+
+The ordinary fixtures never start installed native runtimes. With explicit
+authorization, `tests/native-relay.mjs` can instead create disposable OpenCode
+services and exact native sessions with isolated data/config/state. An optional
+`--codex <executable>` replaces the first runtime with a fresh Codex app-server.
+No existing server or native session is selected, and no provider credentials
+are copied. The harness drives transport messages, not autonomous model work.
+
+```powershell
+node tests/native-relay.mjs --run-native `
+  --opencode (Get-Command opencode).Source `
+  --codex (Get-Command codex).Source `
+  --evidence .coordination/native-evidence
+```
+
+Keep generated native IDs and transcripts in the ignored evidence directory.
+The harness stops only its own development children and preserves its evidence,
+including failures. Native queue admission does not promise an idle host stays
+idle, processing succeeds, or a task is complete.
+
 ## Changes and review
 
 - Keep adapters consistent with the installed host API/CLI contract.
