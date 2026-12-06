@@ -1,5 +1,8 @@
 # Supported capabilities
 
+For the **Rust binary specifically**, use [the Windows capability inventory](RUST-WINDOWS.md).
+Legacy binding evidence in this table does not automatically qualify the Rust code.
+
 This table describes code and qualification scope, not whether a particular
 user has configured a connection. Missing API addresses, credentials, enabled
 profiles, or recipient subscriptions are runtime setup issues; see [RUNTIME.md](RUNTIME.md).
@@ -17,6 +20,7 @@ profiles, or recipient subscriptions are runtime setup issues; see [RUNTIME.md](
 | GitHub Copilot CLI | Staged source-only extension/backend binding. | Isolated SDK/backend tests. Installed extension lifecycle and live delivery are not yet qualified. |
 | Claude Code | Tool-neutral guidance may be read by the host. | No native toolkit source adapter or lifecycle integration. |
 | OpenBot service | Exact enabled agent admission through an explicitly selected Local scripts store; saved native delivery status/answer read. | Versioned 0.81.3 contract and synthetic service/security fixtures. No live account/model qualification, quiet context, general history receive, remote Team transport or channel/thread substitution. |
+| OpenBot native HTTP thread | Explicit native session/origin/server/agent/task/provider-thread binding; send, saved-route reply, bounded thread read/receive. | Native 0.81.3 fixtures plus a bounded real-agent contextual two-turn exchange/readbacks. Follow-up required recovery through an existing configured model route after upstream 429/404; no peer resend or uninterrupted original-route claim. No automatic MCP attachment, quiet context, channel fallback or WebRTC bootstrap. |
 | Muse / Gemini Apps connector candidate | Existing MCP server can negotiate the standard `2025-11-25` tool-only dialect, retaining current ChatGPT/dot defaults. | Neutral stdio/loopback HTTP protocol and scoped-tool fixtures only. Real client login/tool calling, existing public ingress/auth and native private-chat delivery are separate, unverified gates. |
 
 The OpenCode v2 source plugin is pinned to `@opencode/plugin@2.4.1`.
@@ -56,8 +60,12 @@ coordination features.
   cross-harness lifecycle control are not implemented.
 - Copilot live extension lifecycle and Codex-to-dot end-to-end behavior need
   separate qualification before being advertised as supported.
-- OpenBot native Team channel/thread access needs a qualified host-bound
-  reusable client/workflow seam; see [SERVICE-CONNECTORS.md](SERVICE-CONNECTORS.md).
+- OpenBot WebRTC/channel access still needs a qualified host-bound client.
+  The explicit native HTTP thread adapter has a bounded recovered two-turn
+  exchange with same-session contextual answers and original-thread readbacks.
+  The original model alias's upstream 429/404 was not repaired; only the
+  isolated test temporarily used an already-configured working route. See
+  [SERVICE-CONNECTORS.md](SERVICE-CONNECTORS.md).
 - Muse/Gemini personal-service tool use and private-chat delivery are not
   established by a coding CLI, inference API, or local MCP fixture.
 - The packaged runtime targets Windows/PowerShell 7; cross-platform hosting

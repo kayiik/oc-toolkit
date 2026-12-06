@@ -371,6 +371,11 @@ function Assert-ConfigObject {
 
 function Find-Marker {
     param([object]$Config, [string]$Id, [string]$Directory, [string]$Marker)
+    if ($env:OC_TOOLKIT_RUST_CORE) {
+        $target=@{tool='opencode';session=$Id;route=@{server=$Config.server.url;directory=$Directory;username=$Config.server.username;passwordEnv=$Config.server.passwordEnv}}
+        $seen=Invoke-SelectedRustCore observe @{target=$target;marker=$Marker}
+        return [bool]$seen.observedIn
+    }
     $messages = @(Invoke-Api $Config GET "/session/$Id/message?limit=100" $Directory $null)
     foreach ($message in $messages) {
         if (-not $message -or -not $message.PSObject.Properties['parts']) { continue }
@@ -425,7 +430,19 @@ function Send-Message {
         # delivery requires resume:false, not just a different endpoint.
         $endpoint = if ($NoReply) { "/session/$Id/synthetic" } else { "/session/$Id/prompt" }
         if ($NoReply) { $body.description = 'coordination context' }
-        Invoke-Api $Config POST $endpoint $TargetDirectory $body ([int]$Config.policy.requestTimeoutSeconds) | Out-Null
+        if ($env:OC_TOOLKIT_RUST_CORE) {
+            $target=@{tool='opencode';session=$Id;route=@{server=$Config.server.url;directory=$TargetDirectory;username=$Config.server.username;passwordEnv=$Config.server.passwordEnv}}
+            $record.transport='rust-opencode'
+            $native=Invoke-SelectedRustCore submit @{target=$target;text=$body.text;quiet=$NoReply;queue=$false;directoryQuery=$true;timeoutSeconds=[int]$Config.policy.requestTimeoutSeconds}
+            $record.nativeReference=$native.nativeReference
+            if ($native.state -eq 'refused') {
+                $record.state='refused';$record.detail=$native.detail
+                Write-JsonAtomic $Receipt $record; return $record
+            }
+            if ($native.state -ne 'accepted') { throw $native.detail }
+        } else {
+            Invoke-Api $Config POST $endpoint $TargetDirectory $body ([int]$Config.policy.requestTimeoutSeconds) | Out-Null
+        }
         $record.state = 'accepted'
         $record.acceptedAt = [DateTimeOffset]::UtcNow.ToString('o')
         $record.detail = 'Server returned success. Accepted means enqueued, not processed or completed.'

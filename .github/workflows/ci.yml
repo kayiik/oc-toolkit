@@ -31,6 +31,15 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
+      - name: Rust messaging candidate (runner requires Rust 1.89+)
+        run: |
+          cargo test --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run --locked --example verify-peer-proxy -- (Resolve-Path ./target/debug/oc-toolkit.exe).Path
+      - name: Shared Rust route and legacy rollback
+        run: pwsh -NoProfile -File tests/rust-shared-route.ps1
       - name: Node fixtures and publication checks
         run: |
           $testFiles = @(Get-ChildItem tests, adapters/opencode/tests -Filter '*.test.mjs' -File |
@@ -46,6 +55,8 @@ jobs:
         run: pwsh -NoProfile -File tests/codex-receive.ps1
       - name: Check configured OpenBot local service
         run: pwsh -NoProfile -File tests/openbot-service.ps1
+      - name: Check pinned OpenBot native threads
+        run: pwsh -NoProfile -File tests/openbot-team.ps1 -RustBinary ./target/debug/oc-toolkit.exe
       - name: Check isolated MCP protocol negotiation
         run: pwsh -NoProfile -File tests/mcp-protocol.ps1
       - name: Managed workflow

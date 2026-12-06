@@ -1,24 +1,70 @@
 # oc-toolkit
 
-Help your agent sessions work together: divide a task, ask another session a
-question, review a result, or hand work over without losing context.
+**Send a message to an address.** It can be a notice, an acknowledgement,
+an answer, or anything else the recipient understands. No reply is required.
+Coordination is a separate, optional set of practices for working together.
 
-The toolkit adds **coordination skills and a lightweight message relay** to
-tools you already use. It is not another agent harness, model service, or
-required manager process. Any session can coordinate; peers can also talk
-directly.
+Start with [Build and use the Rust toolkit (Windows & Linux)](docs/RUST-WINDOWS.md).
+It covers building from source, the shared coordination-group directory,
+wiring OpenBot and OpenCode via packaged MCP tools and skills, a first
+end-to-end contextual reply walkthrough, and the supported-service matrix.
+The [architecture](docs/ARCHITECTURE.md) explains the overall design.
 
-Use it when you want to:
+## Quickstart (from a clean checkout)
 
-- Have an implementation session and an independent reviewer work on one change.
-- Ask another session about a related repository or dependency.
-- Bring an explicitly configured Codex or dot participant into the conversation.
-- Continue a longer task with shared context and clear replies.
+1. **Build the Rust binary** (Windows x64 MSVC or Linux x64 with Rust 1.89+):
 
-## Start here
+   ```bash
+   cargo build --release --locked
+   cargo test --locked
+   ```
+
+   Executable: `target/release/oc-toolkit.exe` on Windows or
+   `target/release/oc-toolkit` on Linux. No Go, Node, or PowerShell toolkit
+   process is required by the Rust binary.
+
+2. **Start one shared directory/router** on your owning host (choose your own
+   state directory, loopback port, and ≥16-char bearer token):
+
+   ```bash
+   OC_TOOLKIT_DIRECTORY_TOKEN="<your-16plus-char-bearer>" \
+     oc-toolkit directory-serve --state /path/to/group-state --port 4180
+   ```
+
+3. **Register your destinations once** on that owning side (keeping native
+   credentials on the owning host via env var or DPAPI session file reference):
+
+   ```bash
+   oc-toolkit announce --state /path/to/group-state --to peer-a --address peer-a.json
+   oc-toolkit announce --state /path/to/group-state --to peer-b --address peer-b.json
+   ```
+
+4. **Wire your agents:**
+   - **OpenBot:** install the skill with `oc-toolkit setup install --project <agent-workspace> --host openbot --bundle communication --apply` and attach `oc-toolkit mcp-serve` (stdio) or `oc-toolkit mcp-http` (authenticated loopback HTTP) using the templates in `adapters/openbot/`.
+   - **OpenCode:** install skills with `oc-toolkit setup install --project <repo> --host opencode --bundle communication --apply`, point at the shared directory with `oc-toolkit directory-use --state <fresh-state> --directory-url http://127.0.0.1:4180` (or `OC_TOOLKIT_DIRECTORY_URL`), or attach `oc-toolkit mcp-serve` in `opencode.json`.
+
+5. **Resolve, send, and get a contextual reply:**
+
+   ```bash
+   oc-toolkit resolve --state <fresh-state> --to peer-b
+   oc-toolkit send --state <fresh-state> --to peer-b --from peer-a --id msg-001 --root topic-1 --text "Your question"
+   oc-toolkit receive --state <fresh-state> --to peer-b
+   oc-toolkit reply --state <fresh-state> --from peer-b --parent msg-001 --id rep-001 --text "Contextual reply"
+   oc-toolkit receive --state <fresh-state> --to peer-a
+   ```
+
+See [docs/RUST-WINDOWS.md](docs/RUST-WINDOWS.md) for complete copy-paste
+examples (PowerShell and Bash), exact address JSON schemas for OpenCode and
+OpenBot (Team HTTP & Local scripts), and `opencode.json` / OpenBot MCP
+snippets. Older PowerShell and host integration source remains in the
+repository for compatibility and regression fixtures; the Rust CLI does not
+launch a legacy toolkit runtime.
+
+## Use the optional coordination bundle
 
 1. Clone or download [kayiik/oc-toolkit](https://github.com/kayiik/oc-toolkit).
-2. Install the bundle into a project, or install it once for your user.
+2. Install skills or runtime files with `oc-toolkit setup` (Windows and Linux)
+   or use the legacy Windows PowerShell installer below for v1 compatibility.
 3. Connect it to your chosen runtime.
 4. Give an agent a coordination task.
 
@@ -30,10 +76,10 @@ git clone https://github.com/kayiik/oc-toolkit.git
 cd oc-toolkit
 ```
 
-## Install
+## Install the coordination bundle
 
-The packaged command runtime targets **Windows and PowerShell 7**. The primary
-native adapter targets **OpenCode v2**.
+The existing coordination bundle targets **Windows and PowerShell 7**.
+Its installer is separate from building the portable messaging executable.
 
 From the downloaded repository, preview and then install into an existing
 project:
@@ -93,6 +139,7 @@ operations. Those are different questions.
 
 | Part | Purpose |
 | --- | --- |
+| `oc-toolkit` (Rust) | Standalone CLI, shared coordination-group directory (`directory-serve`), packaged MCP server (`mcp-serve` / `mcp-http`), skill/runtime setup (`setup`), and optional coordination (`coord`). |
 | `coordinate-work`, `coordinate-lane`, `session-communication` | Guidance for delegation, peer work, review, replies, and continuity. |
 | `relay.ps1` | Optional participant labels, explicit addresses, send/reply, reconciliation, and supported native session operations. |
 | `followup.ps1` | Opt-in, finite follow-up without a required coordinator. |

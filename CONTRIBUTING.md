@@ -17,6 +17,7 @@ pwsh -NoProfile -File tests/run.ps1
 pwsh -NoProfile -File tests/supervisor-regressions.ps1 -RuntimeRoot .
 pwsh -NoProfile -File tests/coordination-release.ps1
 pwsh -NoProfile -File tests/openbot-service.ps1
+pwsh -NoProfile -File tests/openbot-team.ps1
 pwsh -NoProfile -File tests/mcp-protocol.ps1
 pwsh -NoProfile -File adapters/opencode/tests/install.ps1
 

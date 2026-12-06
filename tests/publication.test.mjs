@@ -37,7 +37,7 @@ const publicDocs = files.filter(file =>
   file.endsWith('.md') || file.endsWith('.html') || /^\.opencode\/.*\.md$/.test(file));
 
 test('publication excludes local state, credentials, activated copies and private working notes', () => {
-  const localOnly = /^(?:\.coordination(?:\/|$)|\.dotbridge(?:\/|$)|\.coordination-toolkit(?:\/|$)|recovery(?:\/|$)|(?:AGENTS|HANDOVER|SOURCE-WORKFLOWS)\.md$|docs\/(?:briefs|design)\/|mcp\/config\.json$|\.opencode\/(?:tools|plugins|coordination)\/|\.opencode\/(?:shared-message|peer-message)[^/]*\.(?:json|mjs)$)/;
+  const localOnly = /^(?:\.coordination(?:\/|$)|\.dotbridge(?:\/|$)|\.coordination-toolkit(?:\/|$)|\.oc-toolkit(?:\/|$)|recovery(?:\/|$)|(?:AGENTS|HANDOVER|SOURCE-WORKFLOWS)\.md$|docs\/(?:briefs|design)\/|mcp\/config\.json$|\.opencode\/(?:tools|plugins|coordination)\/|\.opencode\/(?:shared-message|peer-message)[^/]*\.(?:json|mjs)$)/;
   const secretFile = /(?:^|\/)(?:\.env(?:\..*)?|[^/]+\.(?:pem|key|p12|pfx|bak|tmp))$/i;
   const forbidden = files.filter(file =>
     localOnly.test(file) || (secretFile.test(file) && path.basename(file) !== '.env.example'));

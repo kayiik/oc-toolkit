@@ -1,10 +1,10 @@
-# Coordination architecture
+# Coordination practices and earlier design rationale
 
-This document explains the product's separation of coordination guidance,
-communication, and host execution. The implementation includes the
-coordinator-optional relay, participant labels/direct addresses, portable
-skills, and finite follow-up. [SUPPORT.md](SUPPORT.md) is the operation matrix;
-[RUNTIME.md](RUNTIME.md) covers connection and execution configuration.
+The governing target is [One toolkit: communication and coordination](ARCHITECTURE.md).
+This document retains the rationale and examples for the optional coordination
+workflow. Its earlier implementation sequence and acceptance scenarios are
+background for that workflow, not requirements to send a message.
+[SUPPORT.md](SUPPORT.md) describes adapter capabilities.
 
 ## 1. Product definition
 
@@ -20,10 +20,10 @@ It provides:
   operations.
 - Enough shared context to continue a project without starting over.
 
-**Communication makes coordination possible. Coordination is the product.**
+**Communication is useful by itself. Coordination is an optional participant practice.**
 
-The intended user starts in an ordinary agent session and asks it to coordinate
-work. The toolkit should not make that user set up a control plane first.
+For the coordination use case, a user starts in an ordinary agent session and
+asks it to coordinate work. This does not require a control plane.
 
 ## 2. The governing separation
 
@@ -406,6 +406,6 @@ is required. Do not re-run historical proof except where a changed path needs it
 | Durable continuity | Clean up the disposable work folder; installed tools and shared context remain. Another chosen session can continue from the note and contact routes. |
 | Honest integration limits | Unsupported launch, wake, reply, or inspection requests do not masquerade as success. Manual fallbacks stay labelled manual. |
 
-**Success is an agent using the bundle to coordinate other agents effectively,
-with a simple bridge underneath—not an agent completing infrastructure setup
-before it can ask another agent a question.**
+For this optional workflow, success is participants organizing useful work.
+For communications alone, passing a notice to its destination and reporting
+the available receipt is already a complete outcome.

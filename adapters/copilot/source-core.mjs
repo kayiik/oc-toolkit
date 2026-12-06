@@ -91,7 +91,7 @@ export function createSourceCore({ session, configPath, backendPath, runner = ru
           } else if (request.operation === 'find') {
             if (typeof request.marker !== 'string' || !/^\[dotbridge-out:req_[a-f0-9]{32} root:[A-Za-z0-9._:-]{1,96} hop:1\]$/.test(request.marker)) throw new Error('Invalid reconciliation marker.');
             const events = await session.getMessages();
-            socket.end(JSON.stringify({ found: events.some(event => event.type === 'user.message' && typeof event.data?.content === 'string' && event.data.content.includes(request.marker)) }) + '\n');
+            socket.end(JSON.stringify({ found: events.some(event => event.type === 'user.message' && typeof event.data?.content === 'string' && event.data.content.split(/\r?\n/, 1)[0] === request.marker) }) + '\n');
           } else throw new Error('Unsupported reply operation.');
         } catch { socket.end(JSON.stringify({ accepted: false, found: false }) + '\n'); }
       });
@@ -104,7 +104,8 @@ export function createSourceCore({ session, configPath, backendPath, runner = ru
 
 export function runBackend(backendPath, configPath, request) {
   return new Promise((done, fail) => {
-    const child = spawn('pwsh', ['-NoProfile', '-File', backendPath, '-Config', configPath], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
+    const rust = /\.exe$/i.test(backendPath);
+    const child = spawn(rust ? backendPath : 'pwsh', rust ? ['dot-copilot-worker','--profile',configPath] : ['-NoProfile', '-File', backendPath, '-Config', configPath], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
       env: { SystemRoot: process.env.SystemRoot, WINDIR: process.env.WINDIR, PATH: process.env.PATH, TEMP: process.env.TEMP, TMP: process.env.TMP } });
     let out = ''; let error = '';
     const timer = setTimeout(() => child.kill(), 17000);

@@ -1,5 +1,19 @@
 # Session communication and coordination
 
+## Portable messaging
+
+**Current runtime: Rust (`oc-toolkit`).** See [setup and usage](RUST-WINDOWS.md)
+for building from source, the shared coordination-group directory, packaged
+MCP tools (`mcp-serve` / `mcp-http`), native adapters (OpenCode, OpenBot Team
+HTTP & Local scripts, Codex, Copilot, mailbox, webhook), skill setup, and
+optional coordination commands.
+
+The earlier PowerShell relay, native profile-bound dot/Codex bindings, and
+coordination bundle remain available on their original paths for v1
+compatibility and regression fixtures.
+
+## Existing relay and coordination bundle
+
 `relay.ps1` provides lightweight discovery and native destination routing.
 It does **not** require a configured coordinator, lane, task, project database,
 or running watcher. The tool-neutral practices are in [PROTOCOL.md](PROTOCOL.md).
@@ -345,6 +359,7 @@ pass, or authority to change any other session's sandbox mode.
 | OpenCode v2 | Standalone relay/native API; same-tool multi-way send/reply and session operations. | The host executes the turn; transport acceptance is not task completion. Connection/model settings are runtime configuration. |
 | Codex native queue/app-server | Standalone queue; explicitly selected compatible app-server history/experimental queue receive. | Resume is explicit. No quiet delivery or general activity adapter. The host owns scheduling and processing. |
 | OpenBot service agent | Explicit native Local scripts store and exact enabled agent; send and saved `delivery` read. | No quiet delivery, general inbox receive, remote Team HTTP or channel/thread substitution. Status/answer is distinct from a native relay reply. |
+| OpenBot native HTTP thread | Explicit encrypted native session and exact origin/server/agent/task/provider-thread mapping; send, saved-route reply, native read/receive. | Fixtures plus a bounded recovered real-agent contextual two-turn exchange and original-thread readbacks. The existing admitted follow-up was consumed without resending after a test-only configured-route selection; no shared gateway changes or uninterrupted original-route claim. No automatic registry changes, sign-in, quiet delivery, channel fallback or WebRTC bootstrap. See [SERVICE-CONNECTORS.md](SERVICE-CONNECTORS.md). |
 | Muse/Gemini Apps tools | Existing scoped MCP server has an opt-in standard tool-calling dialect. | Neutral protocol fixtures, not real client/account/ingress or private-chat delivery qualification; see [SERVICE-CONNECTORS.md](SERVICE-CONNECTORS.md). |
 | Existing profile-bound Codex peer | Existing enabled native peer source tool/profile remains an alternative. | Preserve its native caller handling, configured recipient, and distinct receipt/status IDs. General registry metadata does not expand this profile. |
 | Configured dot participant | Native source send/status/own-reply tools, including the v2 plugin. OpenCode Project-source callback, correlated reply-read, and quiet return have bounded native coverage. | `native-context-required` is not a send. A registry entry grants no source-profile or management authority. Source adapters have separate reply/wake semantics. |

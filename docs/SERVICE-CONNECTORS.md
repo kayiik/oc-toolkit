@@ -67,11 +67,82 @@ invocation with the same key. Inspect the original receipt/native destination
 before any deliberate new work. `-Delivery context`, general `receive`, and
 channel/thread destinations are explicitly unsupported for this adapter.
 
-### OpenBot channel/thread boundary
+### Exact native HTTP threads (bounded recovered two-turn exchange verified)
+
+`bin/openbot-team.ps1` adds an explicit `team-http` thread destination to the
+existing relay. It does not turn Local scripts into a thread API or infer an
+HTTP endpoint from an OpenBot account/host.
+
+```json
+{
+  "tool": "openbot",
+  "session": "exact-native-task-id",
+  "route": {
+    "kind": "thread",
+    "transport": "team-http",
+    "server": "https://operator-configured-native-service.example",
+    "serverId": "exact-native-server-id",
+    "agentId": "exact-native-agent-id",
+    "threadId": "exact-provider-thread-id",
+    "sessionFile": "C:/private/native-client/session.json"
+  }
+}
+```
+
+The reference is the operator's existing encrypted native-service session record:
+`endpoint`, `server_id`, `expires_at`, `token_dpapi`. Its origin/server/expiry
+must match before unlocking it as the same OS user. Values are never added to
+the address; this file format is an explicit store reference, not a claim of
+an upstream portable CLI credential format. Remote origins require HTTPS; literal loopback HTTP is available
+for local tests. Redirects, URL credentials, extra route fields, response-body
+errors and unbounded reads are refused.
+
+The adapter reuses the native 0.81.3 `/v1/identity` and
+`/v1/agent-tasks/{list,read,send}` service interfaces. It checks the live server
+identity and exact agent/task/provider-thread mapping; a task ID must not be
+guessed from a provider thread ID. `send` and saved-route `reply` preserve the
+existing envelope, payload-scoped native key and unknown/no-resend behavior.
+`read` returns `{thread, conversation}`; `receive` imports only actual user
+envelopes from that selected native thread, not assistant text or tool output.
+Quiet context, a general native inbox and channel fallback remain unsupported.
+Native task status alone never grants wake/approval authority.
+
+Evidence includes synthetic HTTP/store coverage and a bounded real-agent
+OpenBot 0.81.3 ↔ OpenCode two-turn exchange on Windows: the OpenBot model invoked a
+restricted toolkit tool, OpenCode read the question and generated a saved-route
+reply to the same native OpenBot thread, and OpenBot quoted the actual return.
+The contextual follow-up omitted the original detail and was admitted to the
+same OpenCode session. The original `free` model alias hit an upstream primary
+HTTP 429 followed by fallback HTTP 404, leaving that follow-up queued.
+
+A separately authorized recovery first confirmed the original native inbox ID
+had not been consumed. It temporarily selected an already-configured, verified
+tool-capable model route only in the isolated test configuration, then steered
+that **same admitted inbox item**, without resending the peer question. The same
+OpenCode session generated the correct contextual answer, submitted an actual
+toolkit reply, and the original OpenBot thread received and read it back.
+The test configuration was restored and its process stopped. **This qualifies
+the bounded recovered two-turn exchange, not uninterrupted success of the
+original model alias.** No shared gateway configuration, provider, credential
+store, installation or deployment was changed.
+
+The temporary test entry was created disabled and its exact-agent
+`access.agents` restriction verified before enablement, then removed with its
+access record after the bounded test. Existing entries/policies and shared
+profiles were preserved. The private test endpoint negotiated the actually
+observed native Codex client revision `2025-06-18` as well as host discovery
+`2025-11-25`; this did not add a production bridge dialect or install a gateway.
+No MCP entry was recreated for the already-admitted follow-up recovery.
+The toolkit does not create/enable such an entry, create agents/threads,
+change access or refresh native sign-in automatically.
+
+### WebRTC and channel boundary
 
 Current [Team API](https://github.com/nightly-labs/openbot/blob/v0.81.3/docs/architecture/team-api.md)
-uses negotiated WebRTC `rpc`, `events`, and `files` channels. Its retired remote
-HTTP/WebSocket transport must not be reconstructed from `/v1/...` route names.
+uses negotiated WebRTC `rpc`, `events`, and `files` channels for native remote
+peers. The explicit HTTP adapter above requires a separately configured,
+actually available native service; it does not reconstruct the remote peer's
+HTTP/WebSocket bootstrap from `/v1/...` route names.
 
 Reusable source exists in the upstream **private workspace** package
 [`@openbot/team-client`](https://github.com/nightly-labs/openbot/tree/v0.81.3/packages/team-client):
@@ -89,12 +160,13 @@ Reusable source exists in the upstream **private workspace** package
   invoking and reading those workflows still needs the native Team connection.
   Signal webhook acceptance alone is only an event-trigger receipt.
 
-This source is not a separately published, qualified headless SDK. The smallest
-missing runtime dependency is a caller-owned, authenticated, exact-host
+This source is not a separately published, qualified headless SDK. For WebRTC
+and channel operations the missing runtime dependency remains an authenticated, exact-host
 `TeamApiRequest`/native peer session (or an officially supported workflow with
 correlated destination and reply readback). Reuse that client when available;
 do not build another protocol, silently substitute agent chat, or borrow the
-user's active account session. No native channel/thread delivery is claimed.
+user's active account session. No native channel delivery is claimed, and the
+bounded HTTP-thread result above does not qualify the WebRTC peer transport.
 
 ## Muse and Gemini Apps: tool calling, not private-chat access
 
@@ -144,9 +216,10 @@ without corresponding authorization.
 | --- | --- |
 | Separate relay state and configured identities | Synthetic two-runtime collision/return fixtures; disposable native OpenCode/Codex continuity. Actual peer-machine qualification is separate. |
 | OpenBot exact-agent service contract | Synthetic admission, saved delivery readback, no-retry and credential-boundary tests; not a live service account/model test. |
+| OpenBot explicit native HTTP thread contract | Synthetic thread/security checks plus a bounded real-agent contextual two-turn exchange and original-thread readbacks. Follow-up recovered from its original native inbox ID using an existing configured model route after upstream 429/404; no peer resend, gateway change or uninterrupted original-route claim. |
 | MCP `2025-11-25` | Neutral stdio and loopback HTTP lifecycle, interleaved-session, pin/tool-call and header fixtures; not a real Muse/Gemini client. |
 | Muse/Gemini tool calling | Account/connector approval, existing ingress/auth and actual invocation unverified. |
-| OpenBot channels/threads; Muse/Gemini private-chat delivery | Not qualified or advertised as an implemented standalone destination. |
+| OpenBot WebRTC/channels; Muse/Gemini private-chat delivery | Not qualified or advertised as an implemented standalone destination. |
 
 For later installation review:
 

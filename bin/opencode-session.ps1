@@ -1,4 +1,34 @@
 # Shared OpenCode v2 transport. No coordinator, registry, or task state.
+function Invoke-SelectedRustCore {
+    param([ValidateSet('submit','observe')][string]$Operation, $Request)
+    # Set only for the calling process/fixture. A selected binary failing
+    # never falls through to another native write.
+    $exe = $env:OC_TOOLKIT_RUST_CORE
+    if (-not $exe -or -not [IO.Path]::IsPathFullyQualified($exe) -or -not [IO.File]::Exists($exe)) {
+        throw 'Selected Rust core must be an existing absolute executable path.'
+    }
+    $start = [Diagnostics.ProcessStartInfo]::new($exe)
+    $start.UseShellExecute=$false; $start.CreateNoWindow=$true
+    $start.RedirectStandardInput=$true; $start.RedirectStandardOutput=$true; $start.RedirectStandardError=$true
+    $utf8=[Text.UTF8Encoding]::new($false)
+    $start.StandardInputEncoding=$utf8; $start.StandardOutputEncoding=$utf8
+    $start.ArgumentList.Add($Operation)
+    $key = [string](Get-OpenCodeProperty $Request.target.route 'passwordEnv' 'OPENCODE_SERVER_PASSWORD')
+    $start.Environment[$key] = Get-OpenCodePassword @{passwordEnv=$key}
+    $process=[Diagnostics.Process]::Start($start)
+    try {
+        $output=$process.StandardOutput.ReadToEndAsync()
+        $err=$process.StandardError.ReadToEndAsync()
+        $process.StandardInput.Write(($Request | ConvertTo-Json -Depth 40 -Compress))
+        $process.StandardInput.Close()
+        $bound=if ($Operation -eq 'submit') { 5000+2000*[int]$Request.timeoutSeconds } else { 50000 }
+        if (-not $process.WaitForExit($bound)) { $process.Kill($true); throw 'Rust core deadline; reconcile, never replay automatically.' }
+        $null=$err.GetAwaiter().GetResult()
+        if ($process.ExitCode -ne 0) { throw 'Selected Rust core did not return a valid operation result; no second transport attempted.' }
+        $output.GetAwaiter().GetResult() | ConvertFrom-Json -AsHashtable -Depth 40
+    } finally { $process.Dispose() }
+}
+
 function Get-OpenCodePassword {
     param([object]$Connection)
     $name = [string]$Connection.passwordEnv
