@@ -36,8 +36,10 @@ export async function callSourceTool({ name, args, context, spawnProcess = spawn
   if (!sourceTools.has(name)) throw new Error('This tool is not available to a source session.');
   const { sessionId, directory } = nativeOrigin(context);
   const config = await readRegisteredJson(registrationURL, 'registration');
-  if (config.schemaVersion !== 1 || typeof config.scriptPath !== 'string' || typeof config.configPath !== 'string' ||
-      !config.scriptPath || !config.configPath) throw new Error('Shared messaging registration is invalid.');
+  const rust = config.schemaVersion === 2;
+  if ((!rust && (config.schemaVersion !== 1 || typeof config.scriptPath !== 'string' || !config.scriptPath)) ||
+      (rust && (typeof config.binaryPath !== 'string' || !/^(?:[A-Za-z]:[\\/]|\/)/.test(config.binaryPath))) ||
+      typeof config.configPath !== 'string' || !config.configPath) throw new Error('Shared messaging registration is invalid.');
   const profile = await readRegisteredJson(config.configPath, 'profile');
   const passwordEnv = profile?.opencode?.passwordEnv;
   if (typeof passwordEnv !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(passwordEnv) ||
@@ -55,7 +57,9 @@ export async function callSourceTool({ name, args, context, spawnProcess = spawn
    env.COORD_MESSAGING_CALLER_DIRECTORY = directory;
    // The text remains on stdin; never pass message contents as process arguments.
    return await new Promise((resolve, reject) => {
-     const child = spawnProcess('pwsh', ['-NoProfile', '-File', config.scriptPath, '-Config', config.configPath], { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+     const child = spawnProcess(rust ? config.binaryPath : 'pwsh', rust
+       ? ['dot-source', '--profile', config.configPath]
+       : ['-NoProfile', '-File', config.scriptPath, '-Config', config.configPath], { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     let output = '';
     let failure;
     const stop = () => {

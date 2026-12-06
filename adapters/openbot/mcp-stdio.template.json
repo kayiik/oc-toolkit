@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "name": "oc_toolkit",
+  "transport": "stdio",
+  "enabled": false,
+  "command": "REPLACE_WITH_ABSOLUTE_OC_TOOLKIT_BINARY",
+  "args": [
+    "mcp-serve",
+    "--state",
+    "REPLACE_WITH_ABSOLUTE_SHARED_STATE_DIR",
+    "--from",
+    "REPLACE_WITH_REGISTERED_AGENT_LABEL"
+  ],
+  "env": [],
+  "envPassthrough": [
+    "OPENCODE_SERVER_PASSWORD",
+    "OC_TOOLKIT_DIRECTORY_URL",
+    "OC_TOOLKIT_DIRECTORY_TOKEN"
+  ],
+  "workingDirectory": "",
+  "url": "",
+  "headers": []
+}

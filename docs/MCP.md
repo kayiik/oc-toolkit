@@ -63,12 +63,47 @@ From the repository root:
 pwsh -NoProfile -File tests/mcp.ps1
 pwsh -NoProfile -File tests/pinned-https.ps1
 pwsh -NoProfile -File tests/explicit-messaging.ps1
+pwsh -NoProfile -File tests/mcp-protocol.ps1
 ```
 
 These use fake credentials and loopback mocks, not a model account or public
 callback. Bounded native OpenCode source/callback/reply tests additionally
 support the Project-source path documented in [SUPPORT.md](SUPPORT.md).
 No fixture result qualifies a different native adapter automatically.
+
+## Opt-in standard tool-calling dialect
+
+The main server retains `2026-07-28` as its existing/default custom-event
+dialect. A client explicitly requesting **`2025-11-25`** instead receives that
+standard dialect and the same scoped management tools. It does not acquire the
+custom `events/*` or `server/discover` methods. Only these two dialects are
+advertised; an unknown initialize version receives the existing supported
+default, which an incompatible client must reject.
+
+The standard dialect lists and dispatches only the four pinned management tools.
+It refuses native `message_read`/`message_reply` even if the same legacy profile
+enables those recipient tools. Existing native source/recipient interfaces keep
+their separate default dialect and caller/enrollment checks.
+
+Stdio tracks lifecycle per process/connection, with no HTTP headers or sessions.
+Standard clients send `notifications/initialized` before normal tool operations.
+Legacy lifecycle behavior is preserved for existing integrations.
+
+The authenticated **loopback-only** HTTP transport supports the standard
+Streamable HTTP request/JSON-response subset, not legacy SSE or server-initiated
+streams. Standard clients advertise `Accept: application/json, text/event-stream`
+and use JSON POSTs at `/mcp`. Initialize returns `MCP-Session-Id` and the selected
+`MCP-Protocol-Version`. Subsequent calls use that session; a known session can
+supply a missing version header, but conflicting/unsupported versions return
+400 and unknown/expired sessions return 404. Session state is isolated across
+interleaved clients, expires after 30 minutes, and is capped at 128 sessions.
+`DELETE /mcp` retires only that protocol session. Local browser Origin requests
+are refused. These IDs isolate protocol state, **not tenant/account authority**;
+the configured local authentication and exact profile pins remain authoritative.
+
+This is a local protocol compatibility candidate, not a public HTTPS/OAuth
+ingress or actual Muse/Gemini qualification. See
+[service connectors and qualification](SERVICE-CONNECTORS.md).
 
 ## Run a configured bridge
 

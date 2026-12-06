@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "name": "oc_toolkit",
+  "transport": "http",
+  "enabled": false,
+  "command": "",
+  "args": [],
+  "env": [],
+  "envPassthrough": [],
+  "workingDirectory": "",
+  "url": "http://127.0.0.1:4190/mcp",
+  "headers": [
+    {
+      "key": "Authorization",
+      "value": "Bearer REPLACE_WITH_OC_TOOLKIT_MCP_TOKEN"
+    }
+  ]
+}

@@ -1,5 +1,19 @@
 # Session communication and coordination
 
+## Portable messaging
+
+**Current runtime: Rust (`oc-toolkit`).** See [setup and usage](RUST-WINDOWS.md)
+for building from source, the shared coordination-group directory, packaged
+MCP tools (`mcp-serve` / `mcp-http`), native adapters (OpenCode, OpenBot Team
+HTTP & Local scripts, Codex, Copilot, mailbox, webhook), skill setup, and
+optional coordination commands.
+
+The earlier PowerShell relay, native profile-bound dot/Codex bindings, and
+coordination bundle remain available on their original paths for v1
+compatibility and regression fixtures.
+
+## Existing relay and coordination bundle
+
 `relay.ps1` provides lightweight discovery and native destination routing.
 It does **not** require a configured coordinator, lane, task, project database,
 or running watcher. The tool-neutral practices are in [PROTOCOL.md](PROTOCOL.md).
@@ -119,8 +133,27 @@ For sessions sharing the same state:
 
 `reply` uses the original record's concrete reply address, even if the sender
 has since been unlisted. It does not depend on coordinator configuration.
-With separate state, use `send` and the explicit reply address carried in the
-message; do not assume a cloud tool can read a local receipt file.
+With separate state, explicitly receive the envelope from the chosen native
+destination. This imports a local incoming receipt without needing the sender's
+filesystem:
+
+```powershell
+& $relay receive -StateHome $workerState -To implementation -Limit 20
+& $relay reply -StateHome $workerState -InReplyTo release-question-1 `
+  -From implementation -MessageId release-answer-1 `
+  -Text 'Here is the checked result.'
+```
+
+`receive` observes bounded native history/inbox inputs; it never wakes, replies,
+announces, or enrolls a source. Incoming records are namespaced by the receiving
+address and asserted return identity. If different senders reuse a message ID,
+select the printed `-ReceiptPath` rather than guessing which sender is newest.
+Sender labels and envelope return addresses are **assertions, not native caller
+attestation**. Observing a native message does not authorize its instructions.
+
+Use `-CorrelationId <root-id>` to carry a root context across turns. `reply`
+preserves it automatically. `-ReplyAddressJson` can supply a configured explicit
+return route without an address file; never embed credential values.
 
 For longer context use `-TextFile` instead of `-Text`. Optional `-Context` can
 carry a short explanation/reference. Local file paths are references, not
@@ -221,6 +254,13 @@ $expiry = [DateTimeOffset]::UtcNow.AddHours(1).ToString('o')
 process if repeated finite checks are wanted. It exits on a correlated bridge
 reply, cancellation, expiry, or the attempt limit. There is no subscription.
 
+The helper snapshots the concrete sender/return address at `arm`; reusing a
+discovery label does not redirect an existing reminder. A correlated question's
+reply is also checked in that exact source's native inputs when its receive
+adapter is configured, even when the peers have separate state homes.
+`arm -Delivery context` selects a quiet OpenCode reminder; the default remains
+active. Neither mode promises the model has processed the reminder.
+
 Busy/pending-tool/unobservable activity spends no nudge budget. Uncertain
 nudges are reconciled rather than replaced. A stop request does not interrupt
 the participant. If completion/answer arrives outside the shared bridge records,
@@ -262,15 +302,40 @@ the receipt records `wakeRequested`, not wake success. Queueing alone does not
 prove an idle session started or an active session consumed the message.
 
 `-Delivery context` is unsupported for Codex: queueing is not a verified quiet
-context operation. Standalone native queue read/activity/reconciliation are
-also unavailable. A nonzero/uncertain result stays unknown, and the same message
+context operation. The host may consume an accepted queue input even without an
+explicit `-Wake`. A nonzero/uncertain result stays unknown, and the same message
 ID never automatically queues again. Inspect the native thread before a
 deliberate new submission. Other shell-capable tools can use this relay and
 reply to a carried OpenCode address without becoming OpenCode-bound sources.
 
-Codex CLI 0.172.0 help and launcher fixtures cover this path. The initial live
-probe admitted/picked up the queue task but hit Windows Store shell discovery
-(`CreateProcessAsUserW failed: 5`). That failed observation remains recorded.
+An explicitly selected app-server can also be used:
+
+```text
+route.remote                configured native ws/wss endpoint
+route.remoteAuthTokenEnv    existing credential environment reference
+route.codexHome             optional existing child-only data/config home
+route.nativeRead            true to receive bounded native history inputs
+route.experimentalQueue     true to also inspect the experimental native queue
+```
+
+These are configured values, not default endpoints or a request to start a
+daemon. Remote queue calls pass native `--remote`/`--remote-auth-token-env`
+options, not local-server `-C` options. Non-loopback remotes require WSS and an
+explicit credential reference. Credential values never enter command arguments.
+The remote host owns its working directory and native settings.
+
+`receive` can inspect an exact configured app-server thread using bounded
+`thread/items/list`; `thread/queue/list` is separately opt-in and experimental.
+The native thread ID and working directory must match. The queue can already
+have drained, so queue-only absence does not prove nondelivery. A received user
+input is not proof of model completion. General activity, native quiet context,
+and automatic queue-send reconciliation are not provided.
+
+Codex CLI 0.172.0 contract fixtures and opt-in isolated native transport tests
+cover the selected path. The native harness creates fresh OpenCode services and
+optionally a fresh Codex app-server, with separate state and exact returned IDs.
+It drives bounded native messages and records their visibility/return routing;
+it does not claim an autonomous model task or use a live user's sessions.
 
 The optional `<runtime>/adapters/codex/host.ps1` forwards native Codex arguments,
 stdin/stdout and exit status while putting installed non-Store PowerShell 7
@@ -292,7 +357,10 @@ pass, or authority to change any other session's sandbox mode.
 | Destination | Implemented route | Operation boundary |
 | --- | --- | --- |
 | OpenCode v2 | Standalone relay/native API; same-tool multi-way send/reply and session operations. | The host executes the turn; transport acceptance is not task completion. Connection/model settings are runtime configuration. |
-| Codex native queue | Standalone queue with CLI-contract fixtures and bounded native pickup/relay-return coverage. | Resume is explicit. No standalone quiet delivery or native queue read/activity adapter. The host owns processing. |
+| Codex native queue/app-server | Standalone queue; explicitly selected compatible app-server history/experimental queue receive. | Resume is explicit. No quiet delivery or general activity adapter. The host owns scheduling and processing. |
+| OpenBot service agent | Explicit native Local scripts store and exact enabled agent; send and saved `delivery` read. | No quiet delivery, general inbox receive, remote Team HTTP or channel/thread substitution. Status/answer is distinct from a native relay reply. |
+| OpenBot native HTTP thread | Explicit encrypted native session and exact origin/server/agent/task/provider-thread mapping; send, saved-route reply, native read/receive. | Fixtures plus a bounded recovered real-agent contextual two-turn exchange and original-thread readbacks. The existing admitted follow-up was consumed without resending after a test-only configured-route selection; no shared gateway changes or uninterrupted original-route claim. No automatic registry changes, sign-in, quiet delivery, channel fallback or WebRTC bootstrap. See [SERVICE-CONNECTORS.md](SERVICE-CONNECTORS.md). |
+| Muse/Gemini Apps tools | Existing scoped MCP server has an opt-in standard tool-calling dialect. | Neutral protocol fixtures, not real client/account/ingress or private-chat delivery qualification; see [SERVICE-CONNECTORS.md](SERVICE-CONNECTORS.md). |
 | Existing profile-bound Codex peer | Existing enabled native peer source tool/profile remains an alternative. | Preserve its native caller handling, configured recipient, and distinct receipt/status IDs. General registry metadata does not expand this profile. |
 | Configured dot participant | Native source send/status/own-reply tools, including the v2 plugin. OpenCode Project-source callback, correlated reply-read, and quiet return have bounded native coverage. | `native-context-required` is not a send. A registry entry grants no source-profile or management authority. Source adapters have separate reply/wake semantics. |
 | Claude/Copilot/other tooling | Read the shared practices; call shell relay when capable, or use independently implemented native paths. | Staged/source-only assets are not new live support. Unknown destinations return `unsupported`, not pretend delivery. |

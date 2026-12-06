@@ -24,12 +24,14 @@
 /.opencode/peer-message-registration.json
 /.opencode/coordination/
 /.coordination-toolkit/
+/.oc-toolkit/
 /HANDOVER.md
 /SOURCE-WORKFLOWS.md
 /AGENTS.md
 /docs/briefs/
 /docs/design/
 /recovery/
+/target/
 .env
 .env.*
 !.env.example

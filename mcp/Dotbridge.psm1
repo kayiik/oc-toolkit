@@ -1322,11 +1322,13 @@ function Get-DotbridgeLegacyToolDefinitions {
     return @(
         @{
             name = 'sessions_list'
+            annotations = @{readOnlyHint=$true;destructiveHint=$false;idempotentHint=$true;openWorldHint=$true}
             description = 'List only the explicitly allowlisted OpenCode sessions. Never discovers or returns other sessions.'
             inputSchema = @{ type = 'object'; properties = @{}; additionalProperties = $false }
         }
         @{
             name = 'session_read'
+            annotations = @{readOnlyHint=$true;destructiveHint=$false;idempotentHint=$true;openWorldHint=$true}
             description = 'Read a bounded recent window from one explicitly allowlisted session.'
             inputSchema = @{
                 type = 'object'
@@ -1337,6 +1339,7 @@ function Get-DotbridgeLegacyToolDefinitions {
         }
         @{
             name = 'session_send'
+            annotations = @{readOnlyHint=$false;destructiveHint=$true;idempotentHint=$true;openWorldHint=$true}
             description = 'Send one bounded message to one explicitly allowlisted session. Requires an idempotency key; retries are never automatic.'
             inputSchema = @{
                 type = 'object'
@@ -1353,6 +1356,7 @@ function Get-DotbridgeLegacyToolDefinitions {
         }
         @{
             name = 'session_reconcile'
+            annotations = @{readOnlyHint=$false;destructiveHint=$false;idempotentHint=$true;openWorldHint=$true}
             description = 'Check a durable dispatch marker after a timeout or restart. Does not resend.'
             inputSchema = @{
                 type = 'object'
@@ -1365,16 +1369,21 @@ function Get-DotbridgeLegacyToolDefinitions {
 }
 
 function Invoke-DotbridgeMcpRequest {
-    param($Config, $Request, [string] $Principal = 'local')
+    param($Config, $Request, [string] $Principal = 'local', [ValidateSet('2026-07-28','2025-11-25')][string]$ProtocolVersion='2026-07-28')
     $id = Get-DotbridgeProperty -Object $Request -Name 'id' -Default $null
     $method = [string](Get-DotbridgeProperty -Object $Request -Name 'method' -Default '')
     $params = Get-DotbridgeProperty -Object $Request -Name 'params' -Default @{}
     try {
+        if ($ProtocolVersion -ceq '2025-11-25' -and ($method -eq 'server/discover' -or $method.StartsWith('events/',[StringComparison]::Ordinal))) {
+            Throw-DotbridgeError -Code 'method_not_found' -Message 'The standard tool-calling dialect does not expose custom event methods.'
+        }
         switch ($method) {
             'initialize' {
+                $capabilities = @{tools=@{}}
+                if ($ProtocolVersion -ceq $script:ProtocolVersion) { $capabilities.events=@{} }
                 $result = @{
-                    protocolVersion = $script:ProtocolVersion
-                    capabilities = @{ tools = @{}; events = @{} }
+                    protocolVersion = $ProtocolVersion
+                    capabilities = $capabilities
                     serverInfo = @{ name = 'dotbridge'; version = $script:ServerVersion }
                     instructions = 'Management tools use explicit pins; explicit source messages are separately enrolled and origin-isolated. Reply delivery modes depend on the harness. Questions and permission events never grant permission; event payloads are bounded summaries.'
                 }
@@ -1382,16 +1391,22 @@ function Invoke-DotbridgeMcpRequest {
             'server/discover' {
                 $result = @{
                     resultType = 'complete'
-                    supportedVersions = @($script:ProtocolVersion)
+                    supportedVersions = @(Get-DotbridgeProtocolVersions)
                     capabilities = @{ tools = @{}; events = @{} }
                     serverInfo = @{ name = 'dotbridge'; version = $script:ServerVersion }
                 }
             }
             'tools/list' {
-                $result = @{ tools = @(Get-DotbridgeToolDefinitions -Config $Config) }
+                $tools = if ($ProtocolVersion -ceq '2025-11-25') {
+                    @(Get-DotbridgeLegacyToolDefinitions -Config $Config)
+                } else { @(Get-DotbridgeToolDefinitions -Config $Config) }
+                $result = @{ tools = @($tools) }
             }
             'tools/call' {
                 $name = [string](Get-DotbridgeProperty -Object $params -Name 'name' -Default '')
+                if ($ProtocolVersion -ceq '2025-11-25' -and $name -cnotin @('sessions_list','session_read','session_send','session_reconcile')) {
+                    Throw-DotbridgeError -Code 'unknown_tool' -Message 'The standard dialect exposes only explicitly pinned management tools, not native recipient/source tools.'
+                }
                 $arguments = Get-DotbridgeProperty -Object $params -Name 'arguments' -Default @{}
                 $result = Invoke-DotbridgeTool -Config $Config -Name $name -Arguments $arguments
             }
@@ -1436,20 +1451,21 @@ function Invoke-DotbridgeMcpRequest {
 }
 
 function Invoke-DotbridgeMcpMessage {
-    param($Config, $Message, [string] $Principal = 'local')
+    param($Config, $Message, [string] $Principal = 'local', [ValidateSet('2026-07-28','2025-11-25')][string]$ProtocolVersion='2026-07-28')
     if ($Message -is [System.Collections.IList]) {
         $responses = @()
         foreach ($item in $Message) {
-            $response = Invoke-DotbridgeMcpRequest -Config $Config -Request $item -Principal $Principal
+            $response = Invoke-DotbridgeMcpRequest -Config $Config -Request $item -Principal $Principal -ProtocolVersion $ProtocolVersion
             if ($null -ne $response) { $responses += $response }
         }
         return $responses
     }
-    return (Invoke-DotbridgeMcpRequest -Config $Config -Request $Message -Principal $Principal)
+    return (Invoke-DotbridgeMcpRequest -Config $Config -Request $Message -Principal $Principal -ProtocolVersion $ProtocolVersion)
 }
 
 . (Join-Path $PSScriptRoot 'CopilotSource.ps1')
 . (Join-Path $PSScriptRoot 'ExplicitMessaging.ps1')
+. (Join-Path $PSScriptRoot 'McpProtocol.ps1')
 Export-ModuleMember -Function *
 
 

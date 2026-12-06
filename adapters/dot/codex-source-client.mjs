@@ -26,13 +26,14 @@ export function prepareDot(value) {
   return { prepared: true, dispatched: false, requestHash: messageHash(request), detail: 'Prepared only. A reviewed native Codex PostToolUse callback must bind the source before the bridge operation.' };
 }
 
-export async function callDotWorker({ source, request, configPath, spawnProcess = spawn }) {
+export async function callDotWorker({ source, request, configPath, binaryPath, spawnProcess = spawn }) {
   if (!path.isAbsolute(configPath ?? '')) throw new Error('Dot bridge profile path must be absolute.');
+  if (binaryPath !== undefined && !path.isAbsolute(binaryPath)) throw new Error('Select an absolute Rust executable.');
   const worker = fileURLToPath(new URL('../../mcp/codex-source.ps1', import.meta.url));
   const env = {};
   for (const name of ['PATH','Path','SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','COMSPEC','PATHEXT','PSMODULEPATH']) if (process.env[name]) env[name] = process.env[name];
   return new Promise((resolve, reject) => {
-    const child = spawnProcess('pwsh', ['-NoProfile','-File',worker,'-Config',configPath], { env, windowsHide: true, stdio: ['pipe','pipe','pipe'] });
+    const child = spawnProcess(binaryPath ?? 'pwsh', binaryPath ? ['dot-codex-worker','--profile',configPath] : ['-NoProfile','-File',worker,'-Config',configPath], { env, windowsHide: true, stdio: ['pipe','pipe','pipe'] });
     let output = ''; let failure;
     const timeout = setTimeout(() => { failure = new Error('Dot source operation is uncertain or unavailable; inspect the same idempotency key/message ID.'); child.kill(); }, 20000);
     child.stdout.setEncoding('utf8'); child.stdout.on('data', chunk => { output += chunk; if (Buffer.byteLength(output) > 1048576) { failure = new Error('Dot source output exceeds bound.'); child.kill(); } });
@@ -57,7 +58,7 @@ export async function handleCodexDotEvent(event, profile, { worker = callDotWork
   const request = dotRequest(event?.tool_input);
   const source = bindNativeIdentity(event, profile, dotToolName, messageHash(request));
   if (profile.dot?.enabled !== true || !path.isAbsolute(profile.dot.configPath ?? '')) throw new Error('Dot source binding is disabled or missing.');
-  const result = await worker({ source, request, configPath: profile.dot.configPath });
+  const result = await worker({ source, request, configPath: profile.dot.configPath, ...(profile.dot.binaryPath !== undefined ? { binaryPath: profile.dot.binaryPath } : {}) });
   // Replies contain external text. Never inject that text as trusted developer
   // instructions merely because PostToolUse delivers additional context.
   const data = JSON.stringify(result).replace(/[<>&]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);

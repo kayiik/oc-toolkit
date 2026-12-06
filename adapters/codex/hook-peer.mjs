@@ -1,5 +1,6 @@
 import { readFile, open, lstat, unlink } from 'node:fs/promises';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
 import { messageHash as hash, safeDirectory, writeAtomic as atomic } from '../peer-state.mjs';
 
 export const toolName = 'mcp__coordination__prepare_message';
@@ -136,6 +137,16 @@ export async function handleNativeEvent(event, profile, dependencies) {
   }
   if (event?.hook_event_name !== 'PostToolUse' || event.tool_name !== toolName) return {};
   const bound = bindNativeEvent(event, profile);
-  const receipt = await dispatchBound(bound, dependencies);
+  const receipt = profile.binaryPath === undefined ? await dispatchBound(bound, dependencies) : await new Promise((resolve, reject) => {
+    const binary = absolute(profile.binaryPath, 'Rust executable');
+    const env = {};
+    for (const key of ['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','LOCALAPPDATA',bound.recipient.passwordEnv]) if (process.env[key]) env[key]=process.env[key];
+    const child = execFile(binary, ['codex-peer-worker'], { env, timeout: 45000, maxBuffer: 65536, windowsHide: true }, (error, output) => {
+      if (error) { reject(new Error('Peer worker failed. Inspect its existing receipt.')); return; }
+      try { resolve(JSON.parse(output)); } catch { reject(new Error('Peer worker returned no valid receipt.')); }
+    });
+    child.stdin.on('error', () => {});
+    child.stdin.end(JSON.stringify(bound));
+  });
   return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: JSON.stringify({ messageId: bound.request.messageId, correlationId: bound.request.correlationId, state: receipt.state, repeated: !!receipt.repeated, detail: 'Transport receipt only; recipient response and task completion require separate evidence.' }) } };
 }

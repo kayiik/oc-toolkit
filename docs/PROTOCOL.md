@@ -1,8 +1,11 @@
 # Coordination practices
 
-The toolkit helps agentic sessions coordinate real work. Communication is its
-foundation, not the whole product. A coordinator is a current responsibility;
-the bridge requires no permanent coordinator or fixed lane topology.
+**Communication moves messages. Coordination lives with the participants.**
+The channel carries a message and reports whatever receipt the route provides.
+The sender and receiver each use lightweight skills, instructions, or tools to
+decide how to act in context. A notice may need no action; an assignment may
+call for work and a report. Those expectations belong to the participants,
+not the channel. Any participant can coordinate when the situation calls for it.
 
 ## Organize the work
 
